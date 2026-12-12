@@ -1,0 +1,11 @@
+item,value
+run timestamp,2026-12-12 20:29:24
+random seed,42
+holdout share,0.2
+cross-validation folds,5
+Apriori minimum support,0.01
+data directory,C:\Users\KAVIN\Documents\Coding\Python\olist-customer-intelligence\archive
+python,3.13.13
+pandas,3.0.5
+scikit-learn,1.9.0
+tensorflow,2.21.0

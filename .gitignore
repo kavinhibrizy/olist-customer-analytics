@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Data archives (raw CSVs are kept in archive/, but not re-downloaded copies)
+*.zip
+data/raw/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini

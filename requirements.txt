@@ -1,0 +1,24 @@
+# ==============================================================================
+# Olist customer intelligence: data mining project dependencies
+# Tested with Python 3.10 - 3.13, NumPy 1.26/2.x, pandas 2.2.x
+# ==============================================================================
+
+# Core data manipulation and scientific computing
+numpy>=1.24,<3.0
+pandas>=2.0,<3.0
+scipy>=1.10,<2.0
+
+# Visualisation
+matplotlib>=3.7,<4.0
+seaborn>=0.12,<1.0
+
+# Machine learning, preprocessing and evaluation
+scikit-learn>=1.3,<2.0
+joblib>=1.2
+
+# Market basket analysis (Section 8)
+mlxtend>=0.22,<1.0
+
+# Deep learning (Section 10). Optional: without it the notebook skips the ANN section
+# and benchmarks the three classical classifiers instead.
+tensorflow>=2.16
