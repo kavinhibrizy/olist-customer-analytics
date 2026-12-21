@@ -77,6 +77,10 @@ customer metric in this project groups on it.
 ```text
 olist-customer-intelligence/
 ├── 01_olist_integrated_data_mining.ipynb   # the entire analysis (run this)
+├── app.py                                  # interactive Olist Seller Retention Console (Streamlit, ID/EN)
+├── olist_core.py                           # shared inference, feature engineering & data helpers
+├── olist_i18n.py                           # bilingual (Indonesian / English) UI translations
+├── .streamlit/config.toml                  # Olist marketplace light theme
 ├── README.md
 ├── requirements.txt
 ├── archive/                                # raw Olist CSV files (download from Kaggle)
@@ -103,6 +107,22 @@ jupyter lab 01_olist_integrated_data_mining.ipynb
 
 Then choose *Run All*. The notebook resolves the data directory, writes everything to `outputs/`,
 and prints a verification checklist at the end.
+
+### Interactive Streamlit app (Order Simulator)
+
+Once `outputs/models/` and `outputs/tables/` exist, launch the marketplace testing console:
+
+```bash
+# Windows: .venv\Scripts\streamlit run app.py
+streamlit run app.py
+```
+
+The app provides three views:
+- **Order Simulator** — interactive checkout form (plus real preset/random orders from `orders_aggregated.csv`), live 180-day repeat-purchase propensity across loaded models, Apriori *Frequently Bought Together* bundle suggestions, and exact Logistic Regression local log-odds drivers.
+- **Batch CSV Tester** — upload a CSV or load 25 real Olist orders, score across all models, inspect flagged orders, and export predictions.
+- **Analytics & Models** — holdout model comparison, decile lift chart, RFM personas, Apriori rule explorer, delivery-time regression metrics, and runtime/artifact audit.
+
+> `ANN (MLP)` (`outputs/models/ann_repeat_purchase.keras`) is automatically enabled when `tensorflow` is installed in the same environment; otherwise the app loads the three scikit-learn pipelines cleanly.
 
 ### Google Colab
 
