@@ -75,6 +75,93 @@ def render_html(markup: str) -> None:
     st.markdown(cleaned, unsafe_allow_html=True)
 
 
+def svg_icon(name: str, size: int = 15, color: str = OLIST_BLUE) -> str:
+    """Clean Lucide-style stroke SVG icons (no emoji clutter)."""
+    paths = {
+        "bag": '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+        "truck": '<rect x="1" y="3" width="15" height="13" rx="1"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+        "card": '<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>',
+        "bundle": '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+        "users": '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+        "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+        "star": '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+        "crown": '<path d="M2 18L4 6l5 5 3-6 3 6 5-5 2 12H2z"/>',
+        "trend": '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+        "clock": '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    }
+    body = paths.get(name, paths["target"])
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
+        f'stroke="{color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
+        f'xmlns="http://www.w3.org/2000/svg">{body}</svg>'
+    )
+
+
+def render_order_journey_svg(
+    state_code: str,
+    distance_km: float,
+    est_days: float,
+    deliv_days: float,
+    is_late: bool,
+    pay_short: str,
+    n_items: int,
+    review_score: int,
+    lang: str,
+) -> str:
+    """Interactive marketplace fulfillment pipeline SVG reacting live to order inputs."""
+    delay = deliv_days - est_days
+    if is_late:
+        track_col, bg_col, status_txt = RED, "#FEF6F5", (f"+{delay:.1f}h telat" if lang == "id" else f"+{delay:.1f}d late")
+    elif delay <= -1.0:
+        track_col, bg_col, status_txt = GREEN, "#F2FBF6", (f"{abs(delay):.1f}h lebih cepat" if lang == "id" else f"{abs(delay):.1f}d early")
+    else:
+        track_col, bg_col, status_txt = AMBER, "#FFFBF2", ("Tepat waktu" if lang == "id" else "On time")
+
+    lbl_cart = "Keranjang" if lang == "id" else "Cart"
+    lbl_pay = "Bayar" if lang == "id" else "Pay"
+    lbl_ship = "Kirim" if lang == "id" else "Ship"
+    lbl_done = "Ulasan" if lang == "id" else "Review"
+    safe_pay = html.escape(pay_short[:10])
+    safe_state = html.escape(state_code)
+    route_txt = f"{safe_state} · {distance_km:.0f} km"
+    days_txt = f"{deliv_days:.1f}d / {est_days:.1f}d"
+
+    return (
+        f'<svg viewBox="0 0 380 86" width="100%" height="86" xmlns="http://www.w3.org/2000/svg" '
+        f'style="background:{bg_col}; border:1px solid {track_col}33; border-radius:9px; display:block; margin-bottom:0.7rem;">'
+        # Connecting pipeline lines
+        f'<line x1="62" y1="36" x2="126" y2="36" stroke="{OLIST_BLUE}" stroke-width="2.2"/>'
+        f'<line x1="154" y1="36" x2="226" y2="36" stroke="{track_col}" stroke-width="2.2" stroke-dasharray="4 3"/>'
+        f'<line x1="254" y1="36" x2="318" y2="36" stroke="{track_col}" stroke-width="2.2"/>'
+        # Route pill above middle segment
+        f'<rect x="148" y="10" width="84" height="16" rx="8" fill="#FFFFFF" stroke="{track_col}55" stroke-width="0.9"/>'
+        f'<text x="190" y="21" text-anchor="middle" font-size="8" font-weight="700" fill="{track_col}" font-family="Inter, Segoe UI, sans-serif">{html.escape(status_txt)}</text>'
+        # Node 1: Cart
+        f'<circle cx="48" cy="36" r="14" fill="#FFFFFF" stroke="{OLIST_BLUE}" stroke-width="2"/>'
+        f'<text x="48" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="{OLIST_BLUE}" font-family="Inter, Segoe UI, sans-serif">{n_items}×</text>'
+        f'<text x="48" y="61" text-anchor="middle" font-size="8.5" font-weight="600" fill="{INK}" font-family="Inter, Segoe UI, sans-serif">{lbl_cart}</text>'
+        f'<text x="48" y="73" text-anchor="middle" font-size="7.5" fill="{MUTED}" font-family="Inter, Segoe UI, sans-serif">items</text>'
+        # Node 2: Payment
+        f'<circle cx="140" cy="36" r="14" fill="#FFFFFF" stroke="{OLIST_BLUE}" stroke-width="2"/>'
+        f'<rect x="132" y="31" width="16" height="10" rx="1.8" fill="none" stroke="{OLIST_BLUE}" stroke-width="1.6"/>'
+        f'<line x1="132" y1="34.5" x2="148" y2="34.5" stroke="{OLIST_BLUE}" stroke-width="1.4"/>'
+        f'<text x="140" y="61" text-anchor="middle" font-size="8.5" font-weight="600" fill="{INK}" font-family="Inter, Segoe UI, sans-serif">{lbl_pay}</text>'
+        f'<text x="140" y="73" text-anchor="middle" font-size="7.5" fill="{MUTED}" font-family="Inter, Segoe UI, sans-serif">{safe_pay}</text>'
+        # Node 3: Transit / Delivery
+        f'<circle cx="240" cy="36" r="14" fill="#FFFFFF" stroke="{track_col}" stroke-width="2"/>'
+        f'<text x="240" y="40" text-anchor="middle" font-size="8.2" font-weight="700" fill="{track_col}" font-family="Inter, Segoe UI, sans-serif">{safe_state}</text>'
+        f'<text x="240" y="61" text-anchor="middle" font-size="8.5" font-weight="600" fill="{INK}" font-family="Inter, Segoe UI, sans-serif">{lbl_ship} · {days_txt}</text>'
+        f'<text x="240" y="73" text-anchor="middle" font-size="7.5" fill="{MUTED}" font-family="Inter, Segoe UI, sans-serif">{route_txt}</text>'
+        # Node 4: Review
+        f'<circle cx="332" cy="36" r="14" fill="#FFFFFF" stroke="{track_col}" stroke-width="2"/>'
+        f'<circle cx="332" cy="36" r="14" fill="{track_col}" fill-opacity="0.1"/>'
+        f'<text x="332" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="{track_col}" font-family="Inter, Segoe UI, sans-serif">{review_score}★</text>'
+        f'<text x="332" y="61" text-anchor="middle" font-size="8.5" font-weight="600" fill="{INK}" font-family="Inter, Segoe UI, sans-serif">{lbl_done}</text>'
+        f'<text x="332" y="73" text-anchor="middle" font-size="7.5" fill="{MUTED}" font-family="Inter, Segoe UI, sans-serif">{review_score}/5</text>'
+        '</svg>'
+    )
+
+
 def inject_css() -> None:
     render_html(
         f"""
@@ -89,8 +176,51 @@ def inject_css() -> None:
         #MainMenu, footer, [data-testid="stToolbar"] {{ visibility: hidden; height: 0; }}
         header[data-testid="stHeader"] {{ background: transparent; height: 0; min-height: 0; }}
         .block-container {{
-            max-width: 1280px;
-            padding: 1.15rem 1.5rem 3rem 1.5rem;
+            max-width: 1320px;
+            padding: 1.05rem 1.5rem 3rem 1.5rem;
+        }}
+        /* Language switcher aligned flush-right with topbar */
+        div[data-testid="stSegmentedControl"] {{
+            display: flex;
+            justify-content: flex-end;
+            width: 100%;
+        }}
+        div[data-testid="stSegmentedControl"] > div {{
+            margin-left: auto;
+        }}
+        /* Section icon chip */
+        .sec-title-wrap {{
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+        }}
+        .icon-chip {{
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: #EEF2FF;
+            color: {OLIST_BLUE};
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }}
+        .icon-chip-lg {{
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: #EEF2FF;
+            color: {OLIST_BLUE};
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }}
+        .rec-head-row {{
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            margin-bottom: 0.42rem;
         }}
 
         /* Top storefront bar */
@@ -104,6 +234,7 @@ def inject_css() -> None:
             border: 1px solid {BORDER};
             border-radius: 12px;
             padding: 0.85rem 1.2rem;
+            margin-bottom: 1.0rem;
             box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
         }}
         .olist-brand {{ display: flex; align-items: center; gap: 0.72rem; }}
@@ -144,7 +275,7 @@ def inject_css() -> None:
             color: {MUTED};
         }}
 
-        /* Tabs */
+        /* Tabs & unified top nav bar */
         [data-baseweb="tab-list"] {{
             background: {SURFACE};
             border: 1px solid {BORDER};
@@ -165,13 +296,73 @@ def inject_css() -> None:
         [data-baseweb="tab"][aria-selected="true"] {{ color: {OLIST_BLUE}; font-weight: 600; }}
         [data-baseweb="tab-highlight"] {{ background-color: {OLIST_BLUE}; height: 2px; }}
 
-        /* Bordered card wrappers */
+        /* Equal-height sibling bordered cards (Streamlit 1.68 DOM: stColumn > stVerticalBlock > stLayoutWrapper > stVerticalBlock) */
+        div[data-testid="stHorizontalBlock"] {{
+            align-items: stretch;
+        }}
+        div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stLayoutWrapper"]:only-child {{
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            height: 100% !important;
+        }}
+        div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stLayoutWrapper"]:only-child > div[data-testid="stVerticalBlock"] {{
+            flex: 1 1 auto !important;
+            height: 100% !important;
+        }}
+        /* Consistent subtle shadow & clean radius on bordered cards */
         [data-testid="stVerticalBlockBorderWrapper"] {{
             background: {SURFACE};
             border: 1px solid {BORDER};
             border-radius: 12px;
             box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
         }}
+        div[data-testid="stLayoutWrapper"] > div[data-testid="stVerticalBlock"] {{
+            border-radius: 12px;
+        }}
+        .delta-pill {{
+            display: inline-flex;
+            align-items: center;
+            padding: 0.16rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            margin-left: 0.45rem;
+        }}
+        .delta-pos {{ background: {GREEN_BG}; color: {GREEN}; border: 1px solid {GREEN_BD}; }}
+        .delta-neg {{ background: {RED_BG}; color: {RED}; border: 1px solid {RED_BD}; }}
+        .delta-zero {{ background: #F2F4F7; color: {INK_SUB}; border: 1px solid #D0D5DD; }}
+        .wi-head {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 0.45rem 0 0.28rem 0;
+            padding-top: 0.55rem;
+            border-top: 1px solid #F0F2F5;
+        }}
+        .wi-title {{
+            font-size: 0.71rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: {MUTED};
+        }}
+        .wi-base {{
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: {INK_SUB};
+            font-variant-numeric: tabular-nums;
+        }}
+        .xsell-item-box {{
+            background: #F9FAFB;
+            border: 1px solid #EAECF0;
+            border-radius: 8px;
+            padding: 0.58rem 0.72rem;
+            margin-bottom: 0.35rem;
+        }}
+        .xsell-cat {{ font-size: 0.83rem; font-weight: 600; color: {INK}; margin-bottom: 0.18rem; }}
+        .xsell-stats {{ font-size: 0.715rem; color: {INK_SUB}; font-variant-numeric: tabular-nums; line-height: 1.38; }}
 
         /* Section headers & plain-language guides */
         .sec-head {{
@@ -247,16 +438,26 @@ def inject_css() -> None:
         .guide-note strong {{ color: {INK}; }}
         .preset-caption {{ font-size: 0.74rem; color: {MUTED}; margin: 0.1rem 0 0.35rem 0; }}
 
-        /* Inline summary & status strips */
+        /* Inline summary & status strips (balanced 3-column grid with breathing room) */
         .inline-summary {{
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1.5rem;
-            background: #F9FAFB;
-            border: 1px solid #EAECF0;
-            border-radius: 8px;
-            padding: 0.6rem 0.9rem;
-            margin-top: 0.4rem;
+            display: grid;
+            grid-template-columns: 0.82fr 1.08fr 1.5fr;
+            gap: 0.75rem;
+            align-items: center;
+            background: #F8FAFC;
+            border: 1px solid #E4E7EC;
+            border-radius: 9px;
+            padding: 0.68rem 0.95rem;
+            margin: 0.55rem 0 0.35rem 0;
+        }}
+        .inline-summary > div:last-child {{
+            text-align: right;
+        }}
+        .inline-summary > div:nth-child(2) {{
+            text-align: center;
+            border-left: 1px solid #E4E7EC;
+            border-right: 1px solid #E4E7EC;
+            padding: 0 0.5rem;
         }}
         .inline-kv-lbl {{
             font-size: 0.68rem;
@@ -303,15 +504,14 @@ def inject_css() -> None:
         .ship-strip-amber {{ background: {AMBER_BG}; border: 1px solid {AMBER_BD}; color: {AMBER}; }}
         .ship-strip-red {{ background: {RED_BG}; border: 1px solid {RED_BD}; color: {RED}; }}
 
-        /* Receipt card */
+        /* Receipt card (clean inset header — never clips inside Streamlit 1.68 border cards) */
         .receipt-top {{
+            border: 1px solid #DCE4FF;
             border-top: 3px solid {OLIST_BLUE};
-            margin: -1.05rem -1.05rem 0.85rem -1.05rem;
-            padding: 0.9rem 1.05rem 0.75rem 1.05rem;
-            border-bottom: 1px dashed #D0D5DD;
-            background: #FCFDFF;
-            border-top-left-radius: 11px;
-            border-top-right-radius: 11px;
+            border-radius: 9px;
+            padding: 0.78rem 0.95rem;
+            margin-bottom: 0.78rem;
+            background: #F8FAFF;
         }}
         .receipt-id {{
             font-size: 0.7rem;
@@ -455,9 +655,17 @@ def inject_css() -> None:
         .persona-card {{
             background: {SURFACE};
             border: 1px solid {BORDER};
-            border-radius: 10px;
+            border-radius: 12px;
             padding: 0.95rem 1.05rem;
             height: 100%;
+            display: flex;
+            flex-direction: column;
+            transition: opacity 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+        }}
+        .persona-card.dim {{ opacity: 0.36; }}
+        .persona-card.focus {{
+            border-color: {OLIST_BLUE};
+            box-shadow: 0 0 0 2px rgba(12, 41, 208, 0.13);
         }}
         .persona-head {{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }}
         .persona-name {{ font-size: 0.96rem; font-weight: 700; color: {INK}; }}
@@ -475,17 +683,30 @@ def inject_css() -> None:
         .persona-m-val {{ font-size: 0.86rem; font-weight: 600; color: {INK}; }}
         .persona-act {{ font-size: 0.78rem; color: #344054; line-height: 1.45; }}
 
+        /* Symmetrical 3 + 2 recommendations grid (zero empty 6th slot) */
         .rec-grid {{
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            grid-template-columns: repeat(6, minmax(0, 1fr));
             gap: 0.75rem;
             margin-top: 0.45rem;
+            align-items: stretch;
         }}
         .rec-card {{
             background: {SURFACE};
             border: 1px solid {BORDER};
-            border-radius: 10px;
-            padding: 0.85rem 1rem;
+            border-radius: 12px;
+            padding: 0.92rem 1.05rem;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            grid-column: span 2;
+        }}
+        .rec-card.wide {{
+            grid-column: span 3;
+        }}
+        @media (max-width: 820px) {{
+            .rec-grid {{ grid-template-columns: 1fr; }}
+            .rec-card, .rec-card.wide {{ grid-column: span 1; }}
         }}
         .rec-domain {{
             font-size: 0.72rem;
@@ -503,8 +724,92 @@ def inject_css() -> None:
             padding-top: 0.4rem;
             border-top: 1px solid #F0F2F5;
         }}
-        .rec-kpi {{ font-size: 0.71rem; color: {MUTED}; margin-top: 0.35rem; }}
+        .rec-kpi {{ font-size: 0.71rem; color: {MUTED}; margin-top: auto; padding-top: 0.5rem; }}
 
+        /* Receipt live signal checklist & state benchmark */
+        .sig-section-title {{
+            font-size: 0.71rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: {MUTED};
+            margin: 0.5rem 0 0.35rem 0;
+            padding-top: 0.55rem;
+            border-top: 1px solid #F0F2F5;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }}
+        .sig-list {{
+            display: flex;
+            flex-direction: column;
+            gap: 0.38rem;
+            margin-bottom: 0.65rem;
+        }}
+        .sig-row {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.55rem;
+            background: #F9FAFB;
+            border: 1px solid #EAECF0;
+            border-radius: 8px;
+            padding: 0.44rem 0.65rem;
+        }}
+        .sig-row-left {{
+            display: flex;
+            align-items: center;
+            gap: 0.48rem;
+            font-size: 0.77rem;
+            font-weight: 500;
+            color: {INK};
+        }}
+        .sig-dot {{
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }}
+        .sig-verdict {{
+            font-size: 0.71rem;
+            font-weight: 600;
+            padding: 0.14rem 0.48rem;
+            border-radius: 999px;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }}
+        .bench-mini-grid {{
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.45rem;
+            margin: 0.25rem 0 0.5rem 0;
+        }}
+        .bench-mini-cell {{
+            background: #F8FAFF;
+            border: 1px solid #E0E7FF;
+            border-radius: 8px;
+            padding: 0.48rem 0.55rem;
+            text-align: center;
+        }}
+        .bench-mini-lbl {{
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: {MUTED};
+        }}
+        .bench-mini-val {{
+            font-size: 0.84rem;
+            font-weight: 700;
+            color: {INK};
+            font-variant-numeric: tabular-nums;
+            margin-top: 2px;
+        }}
+        .bench-mini-sub {{
+            font-size: 0.67rem;
+            color: {INK_SUB};
+            margin-top: 1px;
+        }}
         .honest-note {{
             font-size: 0.73rem;
             line-height: 1.45;
@@ -516,16 +821,28 @@ def inject_css() -> None:
 
         /* Buttons & inputs */
         .stButton > button {{
+            min-height: 2.3rem;
             border-radius: 8px;
             border: 1px solid {BORDER};
             background: {SURFACE};
             color: {INK};
             font-size: 0.79rem;
-            font-weight: 500;
-            padding: 0.38rem 0.7rem;
+            font-weight: 600;
+            padding: 0.36rem 0.65rem;
+            white-space: nowrap;
             transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
         }}
-        .stButton > button:hover {{ border-color: {OLIST_BLUE}; color: {OLIST_BLUE}; background: #F5F7FF; }}
+        .stButton > button[kind="secondary"]:hover {{ border-color: {OLIST_BLUE}; color: {OLIST_BLUE}; background: #F5F7FF; }}
+        .stButton > button[kind="primary"] {{
+            background: {OLIST_BLUE};
+            border-color: {OLIST_BLUE};
+            color: #FFFFFF;
+        }}
+        .stButton > button[kind="primary"]:hover {{
+            background: {OLIST_BLUE_DARK};
+            border-color: {OLIST_BLUE_DARK};
+            color: #FFFFFF;
+        }}
         .stDownloadButton > button {{
             border-radius: 8px;
             border: 1px solid {OLIST_BLUE};
@@ -628,6 +945,105 @@ def _apply_order_to_state(
 
     # Sync language-keyed selectbox widgets so ID <-> EN updates display text immediately
     _sync_localized_widgets(pay, st.session_state["w_dow"])
+    st.session_state["baseline_order"] = dict(order)
+    st.session_state["baseline_order_meta"] = {
+        "kind": kind,
+        "preset_key": preset_key,
+        "row_num": row_num,
+        "city": st.session_state["active_order_city"],
+    }
+
+
+def snapshot_current_order_dict() -> dict[str, Any]:
+    sub = float(st.session_state["w_price"])
+    fr = float(st.session_state["w_freight"])
+    pay_tot = (
+        float(st.session_state["w_custom_pay_total"])
+        if st.session_state.get("w_use_custom_pay", False)
+        else sub + fr
+    )
+    return {
+        "order_id": st.session_state.get("active_order_id", "CUSTOM-ORDER"),
+        "customer_city": st.session_state.get("active_order_city", STATE_NAMES[st.session_state["w_state"]]),
+        "customer_state": st.session_state["w_state"],
+        "main_category": st.session_state["w_category"],
+        "payment_type_main": _coerce_payment(st.session_state["w_payment"]),
+        "payment_installments_max": int(st.session_state["w_installments"]),
+        "total_price": sub,
+        "total_freight": fr,
+        "payment_value_total": pay_tot,
+        "n_items": int(st.session_state["w_n_items"]),
+        "n_distinct_categories": int(st.session_state["w_n_cats"]),
+        "delivery_duration_days": float(st.session_state["w_deliv_days"]),
+        "estimated_delivery_days": float(st.session_state["w_est_days"]),
+        "review_score": int(st.session_state["w_review"]),
+        "distance_km": float(st.session_state["w_distance"]),
+        "product_weight_g": float(st.session_state["w_weight"]),
+        "purchase_dayofweek": _coerce_dow(st.session_state["w_dow"]),
+        "purchase_hour": int(st.session_state["w_hour"]),
+    }
+
+
+def set_baseline_cb() -> None:
+    st.session_state["baseline_order"] = snapshot_current_order_dict()
+    st.session_state["baseline_order_meta"] = {
+        "kind": st.session_state.get("active_source_kind", "custom"),
+        "preset_key": st.session_state.get("active_preset_key", ""),
+        "row_num": int(st.session_state.get("active_row_num", 0)),
+        "city": st.session_state.get("active_order_city", ""),
+    }
+
+
+def reset_to_baseline_cb(valid_categories: list[str]) -> None:
+    base = st.session_state.get("baseline_order")
+    meta = st.session_state.get("baseline_order_meta", {})
+    if base:
+        _apply_order_to_state(
+            base,
+            kind=str(meta.get("kind", "preset")),
+            valid_categories=valid_categories,
+            preset_key=str(meta.get("preset_key", "")),
+            row_num=int(meta.get("row_num", 0)),
+        )
+
+
+def whatif_free_ship_cb() -> None:
+    st.session_state["w_freight"] = 0.0
+    if st.session_state.get("w_use_custom_pay", False):
+        st.session_state["w_custom_pay_total"] = float(st.session_state["w_price"])
+    mark_custom_cb()
+
+
+def whatif_faster_cb() -> None:
+    st.session_state["w_deliv_days"] = float(max(0.5, round(float(st.session_state["w_deliv_days"]) - 4.0, 1)))
+    mark_custom_cb()
+
+
+def whatif_five_star_cb() -> None:
+    st.session_state["w_review"] = 5
+    mark_custom_cb()
+
+
+def add_cross_sell_cb(cat_slug: str, cat_stats: dict[str, Any], lang: str) -> None:
+    info = cat_stats.get(cat_slug, {})
+    add_price = float(info.get("med_price", 65.0))
+    add_wt = int(round(float(info.get("med_weight", 450))))
+    new_items = int(min(20, int(st.session_state["w_n_items"]) + 1))
+    new_cats = int(min(new_items, int(st.session_state["w_n_cats"]) + 1))
+    st.session_state["w_n_items"] = new_items
+    st.session_state["w_n_cats"] = new_cats
+    st.session_state["w_price"] = float(min(15000.0, round(float(st.session_state["w_price"]) + add_price, 2)))
+    st.session_state["w_weight"] = int(min(40000, int(st.session_state["w_weight"]) + add_wt))
+    if st.session_state.get("w_use_custom_pay", False):
+        st.session_state["w_custom_pay_total"] = float(
+            min(20000.0, round(float(st.session_state["w_custom_pay_total"]) + add_price, 2))
+        )
+    st.session_state["xsell_toast_msg"] = tr(lang, "xsell_added_toast", cat=format_category(cat_slug))
+    mark_custom_cb()
+
+
+def reset_thr_cb(default_thr: float) -> None:
+    st.session_state["w_thr_override"] = float(round(default_thr, 3))
 
 
 def _coerce_dow(val: Any) -> int:
@@ -668,9 +1084,19 @@ def _sync_localized_widgets(pay_key: str, dow_idx: int) -> None:
 def init_state(valid_categories: list[str]) -> None:
     if "lang" not in st.session_state:
         st.session_state["lang"] = "id"
+    if "nav_view" not in st.session_state:
+        st.session_state["nav_view"] = "sim"
     if "w_category" not in st.session_state:
         first_name = "SP Perfumery · 5★"
         _apply_order_to_state(CURATED_PRESETS[first_name], "preset", valid_categories, preset_key=first_name)
+    if "baseline_order" not in st.session_state:
+        st.session_state["baseline_order"] = snapshot_current_order_dict()
+        st.session_state["baseline_order_meta"] = {
+            "kind": st.session_state.get("active_source_kind", "preset"),
+            "preset_key": st.session_state.get("active_preset_key", "SP Perfumery · 5★"),
+            "row_num": int(st.session_state.get("active_row_num", 0)),
+            "city": st.session_state.get("active_order_city", ""),
+        }
     if "rand_idx" not in st.session_state:
         st.session_state["rand_idx"] = 0
 
@@ -810,7 +1236,7 @@ def build_model_comparison_chart(scores_df: pd.DataFrame, lang: str) -> alt.Char
             ),
             x=alt.X(
                 "score:Q",
-                scale=alt.Scale(domain=[0, 1.05]),
+                scale=alt.Scale(domain=[0, 1.16]),
                 title=tr(lang, "cmp_xaxis"),
                 axis=alt.Axis(
                     values=[0.0, 0.2, 0.4, 0.6, 0.8, 1.0],
@@ -902,6 +1328,34 @@ def build_drivers_chart(contrib_df: pd.DataFrame, lang: str) -> alt.Chart:
     return (bars + zero_rule).properties(height=max(200, 29 * len(contrib_df) + 20)).configure_view(strokeWidth=0)
 
 
+def build_batch_dist_chart(scores: np.ndarray, thr: float, lang: str) -> alt.Chart:
+    df = pd.DataFrame({"score": np.asarray(scores, dtype=float)})
+    hist = (
+        alt.Chart(df)
+        .mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3, color=OLIST_BLUE, opacity=0.84)
+        .encode(
+            x=alt.X(
+                "score:Q",
+                bin=alt.Bin(maxbins=20, extent=[0, 1]),
+                title=tr(lang, "batch_dist_x"),
+                axis=alt.Axis(gridColor="#F0F2F5", labelFontSize=10.5, titleColor=MUTED),
+            ),
+            y=alt.Y("count():Q", title=tr(lang, "batch_dist_y"), axis=alt.Axis(gridColor="#F0F2F5", labelFontSize=10.5, titleColor=MUTED)),
+            tooltip=[
+                alt.Tooltip("score:Q", bin=alt.Bin(maxbins=20, extent=[0, 1]), title="Score bin"),
+                alt.Tooltip("count():Q", title=tr(lang, "batch_dist_y")),
+            ],
+        )
+    )
+    rule = alt.Chart(pd.DataFrame({"x": [thr]})).mark_rule(color=RED, strokeDash=[4, 3], strokeWidth=2).encode(x="x:Q")
+    lbl = (
+        alt.Chart(pd.DataFrame({"x": [thr], "t": [f"thr {thr:.2f}"]}))
+        .mark_text(align="left", dx=5, fontSize=10.5, fontWeight="bold", color=RED)
+        .encode(x="x:Q", y=alt.value(10), text="t:N")
+    )
+    return (hist + rule + lbl).properties(height=165).configure_view(strokeWidth=0)
+
+
 # ---------------------------------------------------------------------------
 # Header + compact ID / EN switcher
 # ---------------------------------------------------------------------------
@@ -957,7 +1411,7 @@ def render_header(kpis: dict[str, Any], tables: dict[str, pd.DataFrame], lang: s
 
 
 def render_language_bar() -> str:
-    spacer, lang_col = st.columns([5.35, 0.95], gap="small")
+    spacer, lang_col = st.columns([6.15, 0.85], gap="small", vertical_alignment="center")
     with spacer:
         st.empty()
     with lang_col:
@@ -1021,12 +1475,14 @@ def render_simulator_tab(
         """
     )
 
-    pcols = st.columns([1.05, 1.05, 1.05, 1.05, 1.05, 1.25], gap="small")
+    pcols = st.columns([1.05, 1.05, 1.05, 1.05, 1.05, 1.25], gap="small", vertical_alignment="center")
+    active_preset = st.session_state.get("active_preset_key", "") if st.session_state.get("active_source_kind") == "preset" else ""
     for idx, pname in enumerate(CURATED_PRESETS.keys()):
         with pcols[idx]:
             st.button(
                 pname,
                 key=f"preset_{idx}",
+                type="primary" if active_preset == pname else "secondary",
                 width="stretch",
                 on_click=load_preset_cb,
                 args=(pname, categories),
@@ -1036,6 +1492,7 @@ def render_simulator_tab(
         st.button(
             tr(lang, "btn_random_order"),
             key="preset_random",
+            type="primary" if st.session_state.get("active_source_kind") == "dataset" else "secondary",
             width="stretch",
             disabled=sample_pool.empty,
             on_click=load_random_order_cb,
@@ -1045,11 +1502,14 @@ def render_simulator_tab(
     with pcols[5]:
         active_lbl = html.escape(active_preset_display(lang))
         render_html(
-            f'<div style="text-align:right; padding-top:0.42rem; font-size:0.75rem; color:{MUTED};">'
+            f'<div style="text-align:right; font-size:0.75rem; color:{MUTED}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">'
             f'{html.escape(tr(lang, "preset_loaded"))} <strong style="color:{INK};">{active_lbl}</strong></div>'
         )
 
-    left_col, right_col = st.columns([1.3, 1.0], gap="large")
+    if st.session_state.get("xsell_toast_msg"):
+        st.toast(st.session_state.pop("xsell_toast_msg"))
+
+    left_col, right_col = st.columns([1.14, 1.0], gap="medium")
 
     # -------- Left: Marketplace Checkout Builder --------
     with left_col:
@@ -1057,7 +1517,7 @@ def render_simulator_tab(
         with st.container(border=True):
             render_html(
                 f'<div class="sec-head">'
-                f'<div><span class="sec-num">01</span><span class="sec-title">{tr(lang, "s1_title")}</span></div>'
+                f'<div class="sec-title-wrap"><span class="icon-chip">{svg_icon("bag", 14)}</span><span class="sec-num">01</span><span class="sec-title">{tr(lang, "s1_title")}</span></div>'
                 f'<span class="sec-hint">{tr(lang, "s1_hint")}</span>'
                 f'</div>'
                 f'<div class="sec-guide">{tr(lang, "s1_guide")}</div>'
@@ -1155,7 +1615,7 @@ def render_simulator_tab(
                     <div class="inline-kv-lbl">{tr(lang, 'kv_freight_ratio')}</div>
                     <div class="inline-kv-val">{fr_ratio:.2f} ({fr_pct_txt})</div>
                   </div>
-                  <div style="margin-left:auto; align-self:center; font-size:0.74rem; color:{MUTED};">
+                  <div style="font-size:0.74rem; color:{MUTED}; line-height:1.35;">
                     {html.escape(cat_bench)}
                   </div>
                 </div>
@@ -1166,7 +1626,7 @@ def render_simulator_tab(
         with st.container(border=True):
             render_html(
                 f'<div class="sec-head">'
-                f'<div><span class="sec-num">02</span><span class="sec-title">{tr(lang, "s2_title")}</span></div>'
+                f'<div class="sec-title-wrap"><span class="icon-chip">{svg_icon("truck", 14)}</span><span class="sec-num">02</span><span class="sec-title">{tr(lang, "s2_title")}</span></div>'
                 f'<span class="sec-hint">{tr(lang, "s2_hint")}</span>'
                 f'</div>'
                 f'<div class="sec-guide">{tr(lang, "s2_guide")}</div>'
@@ -1250,7 +1710,7 @@ def render_simulator_tab(
         with st.container(border=True):
             render_html(
                 f'<div class="sec-head">'
-                f'<div><span class="sec-num">03</span><span class="sec-title">{tr(lang, "s3_title")}</span></div>'
+                f'<div class="sec-title-wrap"><span class="icon-chip">{svg_icon("card", 14)}</span><span class="sec-num">03</span><span class="sec-title">{tr(lang, "s3_title")}</span></div>'
                 f'<span class="sec-hint">{tr(lang, "s3_hint")}</span>'
                 f'</div>'
                 f'<div class="sec-guide">{tr(lang, "s3_guide")}</div>'
@@ -1325,16 +1785,17 @@ def render_simulator_tab(
             cat_pretty = format_category(cat_slug)
             render_html(
                 f'<div class="sec-head">'
-                f'<div><span class="sec-title">{tr(lang, "xsell_title")}</span></div>'
+                f'<div class="sec-title-wrap"><span class="icon-chip">{svg_icon("bundle", 14)}</span><span class="sec-title">{tr(lang, "xsell_title")}</span></div>'
                 f'<span class="sec-hint">{html.escape(tr(lang, "xsell_hint", cat=cat_pretty))}</span>'
                 f'</div>'
                 f'<div class="sec-guide">{tr(lang, "xsell_guide")}</div>'
             )
             matched_rules = get_cross_sell_rules(cat_slug, tables.get("association_rules"), limit=3)
             if not matched_rules.empty:
-                cards_html = []
-                for _, rule in matched_rules.iterrows():
-                    cons = html.escape(format_category(str(rule["consequent"])))
+                xcols = st.columns(len(matched_rules), gap="small")
+                for col_x, (_, rule) in zip(xcols, matched_rules.iterrows()):
+                    cons_slug = str(rule["consequent"])
+                    cons = html.escape(format_category(cons_slug))
                     stats_html = tr(
                         lang,
                         "xsell_stats",
@@ -1342,13 +1803,20 @@ def render_simulator_tab(
                         lift=float(rule["lift"]),
                         supp=float(rule["support"]) * 100.0,
                     )
-                    cards_html.append(
-                        f'<div class="xsell-card">'
-                        f'<div class="xsell-cat">+ {cons}</div>'
-                        f'<div class="xsell-stats">{stats_html}</div>'
-                        f'</div>'
-                    )
-                render_html(f'<div class="xsell-grid">{"".join(cards_html)}</div>')
+                    with col_x:
+                        render_html(
+                            f'<div class="xsell-item-box">'
+                            f'<div class="xsell-cat">+ {cons}</div>'
+                            f'<div class="xsell-stats">{stats_html}</div>'
+                            f'</div>'
+                        )
+                        st.button(
+                            tr(lang, "xsell_add_btn"),
+                            key=f"xsell_add_{cat_slug}_{cons_slug}",
+                            width="stretch",
+                            on_click=add_cross_sell_cb,
+                            args=(cons_slug, cat_stats, lang),
+                        )
             else:
                 st.caption(tr(lang, "xsell_empty", cat=cat_pretty))
 
@@ -1416,6 +1884,19 @@ def render_simulator_tab(
                 </div>
                 """
             )
+            render_html(
+                render_order_journey_svg(
+                    state_code=order_dict["customer_state"],
+                    distance_km=float(order_dict["distance_km"]),
+                    est_days=float(order_dict["estimated_delivery_days"]),
+                    deliv_days=float(order_dict["delivery_duration_days"]),
+                    is_late=bool(derived["is_late_delivery"] > 0),
+                    pay_short=SHORT_PAY_I18N[lang].get(order_dict["payment_type_main"], order_dict["payment_type_main"]),
+                    n_items=int(order_dict["n_items"]),
+                    review_score=int(order_dict["review_score"]),
+                    lang=lang,
+                )
+            )
 
             available_models = list(preds.keys())
             default_idx = available_models.index("Logistic Regression") if "Logistic Regression" in available_models else 0
@@ -1423,10 +1904,49 @@ def render_simulator_tab(
                 tr(lang, "lbl_primary_model"),
                 options=available_models,
                 index=default_idx,
+                key="ui_primary_model",
                 help=tr(lang, "help_primary_model"),
             )
             primary_score = float(preds[primary_model][0])
-            primary_thr = float(thresholds.get(primary_model, 0.5))
+            model_default_thr = float(thresholds.get(primary_model, 0.5))
+            if st.session_state.get("last_primary_model") != primary_model or "w_thr_override" not in st.session_state:
+                st.session_state["last_primary_model"] = primary_model
+                st.session_state["w_thr_override"] = float(round(model_default_thr, 3))
+
+            t_col1, t_col2 = st.columns([3.1, 1.0], vertical_alignment="bottom", gap="small")
+            with t_col1:
+                primary_thr = float(
+                    st.slider(
+                        tr(lang, "lbl_thr_override"),
+                        min_value=0.10,
+                        max_value=0.90,
+                        step=0.01,
+                        key="w_thr_override",
+                        help=tr(lang, "help_thr_override"),
+                    )
+                )
+            with t_col2:
+                st.button(
+                    tr(lang, "btn_reset_thr"),
+                    key="btn_reset_thr",
+                    width="stretch",
+                    on_click=reset_thr_cb,
+                    args=(model_default_thr,),
+                )
+
+            # Live baseline delta score calculation
+            base_order = st.session_state.get("baseline_order", order_dict)
+            X_base = build_feature_row(base_order, bundle["features"])
+            base_preds = predict_all_models(X_base, bundle)
+            base_score = float(base_preds[primary_model][0])
+            delta_score = primary_score - base_score
+            if abs(delta_score) < 0.0005:
+                delta_cls, delta_txt = "delta-zero", tr(lang, "delta_same")
+            elif delta_score > 0:
+                delta_cls, delta_txt = "delta-pos", tr(lang, "delta_vs_base", d=delta_score)
+            else:
+                delta_cls, delta_txt = "delta-neg", tr(lang, "delta_vs_base", d=delta_score)
+
             is_flagged = primary_score >= primary_thr
             flag_pill = (
                 f'<span class="pill pill-blue">{html.escape(tr(lang, "flag_above"))}</span>'
@@ -1438,17 +1958,31 @@ def render_simulator_tab(
                 f"""
                 <div class="score-label">{html.escape(tr(lang, 'score_label'))}</div>
                 <div class="score-hero">
-                  <div class="score-num">{primary_score:.3f}</div>
+                  <div>
+                    <span class="score-num">{primary_score:.3f}</span>
+                    <span class="delta-pill {delta_cls}">{html.escape(delta_txt)}</span>
+                  </div>
                   <div style="padding-bottom:0.2rem;">{flag_pill}</div>
                 </div>
                 <div style="font-size:0.74rem; color:{MUTED}; margin-top:-0.45rem; margin-bottom:0.35rem;">
                   {html.escape(model_descs.get(primary_model, ""))}
                 </div>
-                <div style="font-size:0.725rem; color:{INK_SUB}; line-height:1.42; margin-bottom:0.35rem;">
+                <div style="font-size:0.725rem; color:{INK_SUB}; line-height:1.42; margin-bottom:0.25rem;">
                   {tr(lang, 'score_explainer')}
+                </div>
+                <div class="wi-head">
+                  <span class="wi-title">{html.escape(tr(lang, 'wi_title'))}</span>
+                  <span class="wi-base">{html.escape(tr(lang, 'base_score_lbl', s=base_score))}</span>
                 </div>
                 """
             )
+            w_row1 = st.columns(3, gap="small")
+            w_row1[0].button(tr(lang, "wi_free_ship"), key="wi_free", width="stretch", on_click=whatif_free_ship_cb)
+            w_row1[1].button(tr(lang, "wi_faster"), key="wi_fast", width="stretch", on_click=whatif_faster_cb)
+            w_row1[2].button(tr(lang, "wi_five_star"), key="wi_5star", width="stretch", on_click=whatif_five_star_cb)
+            w_row2 = st.columns(2, gap="small")
+            w_row2[0].button(tr(lang, "wi_set_base"), key="wi_set", width="stretch", on_click=set_baseline_cb, help=tr(lang, "wi_set_base_help"))
+            w_row2[1].button(tr(lang, "wi_reset_base"), key="wi_rst", width="stretch", on_click=reset_to_baseline_cb, args=(categories,))
 
             lift_df = tables.get("lift_table")
             lr_score_for_decile = float(preds.get("Logistic Regression", np.array([primary_score]))[0])
@@ -1511,10 +2045,119 @@ def render_simulator_tab(
                 """
             )
 
+            # Live Order Signal Checklist & State Benchmark (fills Receipt card with real diagnostics)
+            fr_r = float(derived["freight_ratio"])
+            del_d = float(derived["delivery_delay_days"])
+            rev_s = int(order_dict["review_score"])
+            n_dc = int(order_dict["n_distinct_categories"])
+            pay_m = order_dict["payment_type_main"]
+
+            sig_rows_data = [
+                (
+                    "truck",
+                    "Pengiriman" if lang == "id" else "Delivery SLA",
+                    (f"+{del_d:.1f}h telat" if lang == "id" else f"+{del_d:.1f}d late")
+                    if del_d > 0
+                    else ((f"{abs(del_d):.1f}h lebih cepat" if lang == "id" else f"{abs(del_d):.1f}d early") if del_d <= -1 else ("Tepat waktu" if lang == "id" else "On time")),
+                    RED if del_d > 0 else (GREEN if del_d <= -1 else AMBER),
+                    RED_BG if del_d > 0 else (GREEN_BG if del_d <= -1 else AMBER_BG),
+                ),
+                (
+                    "star",
+                    "Ulasan Pembeli" if lang == "id" else "Buyer Review",
+                    f"{rev_s}★ · " + (("Positif" if lang == "id" else "Positive") if rev_s >= 4 else (("Netral" if lang == "id" else "Neutral") if rev_s == 3 else ("Berisiko" if lang == "id" else "At risk"))),
+                    GREEN if rev_s >= 4 else (AMBER if rev_s == 3 else RED),
+                    GREEN_BG if rev_s >= 4 else (AMBER_BG if rev_s == 3 else RED_BG),
+                ),
+                (
+                    "bag",
+                    "Rasio Ongkir" if lang == "id" else "Freight Ratio",
+                    f"{fr_r * 100:.0f}% · " + (("Ringan" if lang == "id" else "Low") if fr_r <= 0.20 else (("Sedang" if lang == "id" else "Mid") if fr_r <= 0.40 else ("Tinggi" if lang == "id" else "High"))),
+                    GREEN if fr_r <= 0.20 else (AMBER if fr_r <= 0.40 else RED),
+                    GREEN_BG if fr_r <= 0.20 else (AMBER_BG if fr_r <= 0.40 else RED_BG),
+                ),
+                (
+                    "bundle",
+                    "Multi-Kategori" if lang == "id" else "Cross-Category",
+                    f"{n_dc} " + ("kategori" if lang == "id" else "cat."),
+                    GREEN if n_dc >= 2 else "#475467",
+                    GREEN_BG if n_dc >= 2 else "#F2F4F7",
+                ),
+                (
+                    "card",
+                    "Pembayaran" if lang == "id" else "Payment Type",
+                    SHORT_PAY_I18N[lang].get(pay_m, pay_m),
+                    OLIST_BLUE if pay_m in ("credit_card", "debit_card") else "#475467",
+                    "#EEF2FF" if pay_m in ("credit_card", "debit_card") else "#F2F4F7",
+                ),
+            ]
+            sig_html = "".join(
+                f'<div class="sig-row">'
+                f'<div class="sig-row-left">{svg_icon(ic, 13, fg)}<span>{html.escape(lbl)}</span></div>'
+                f'<span class="sig-verdict" style="color:{fg}; background:{bg};">{html.escape(verdict)}</span>'
+                f'</div>'
+                for ic, lbl, verdict, fg, bg in sig_rows_data
+            )
+
+            st_ref = state_stats.get(order_dict["customer_state"], {})
+            med_dist = float(st_ref.get("med_dist", 210.0))
+            med_deliv = float(st_ref.get("med_deliv", 10.0))
+            late_pct_st = float(st_ref.get("late_pct", 8.0))
+            dist_diff = float(order_dict["distance_km"]) - med_dist
+            deliv_diff = float(order_dict["delivery_duration_days"]) - med_deliv
+
+            sig_heading = "Cek Sinyal Pesanan" if lang == "id" else "Order Signal Check"
+            sig_live_tag = "Live"
+            bench_heading = (
+                f"vs Median Wilayah {order_dict['customer_state']}"
+                if lang == "id"
+                else f"vs {order_dict['customer_state']} State Median"
+            )
+            lbl_b_dist = "Jarak" if lang == "id" else "Distance"
+            lbl_b_dur = "Durasi" if lang == "id" else "Transit"
+            lbl_b_late = "Telat Wilayah" if lang == "id" else "State Late"
+
+            render_html(
+                f"""
+                <div class="sig-section-title">
+                  <span>{html.escape(sig_heading)}</span>
+                  <span style="color:{OLIST_BLUE};">{sig_live_tag}</span>
+                </div>
+                <div class="sig-list">{sig_html}</div>
+                <div class="sig-section-title" style="margin-top:0.2rem;">
+                  <span>{html.escape(bench_heading)}</span>
+                  <span>{order_dict['customer_state']}</span>
+                </div>
+                <div class="bench-mini-grid">
+                  <div class="bench-mini-cell">
+                    <div class="bench-mini-lbl">{lbl_b_dist}</div>
+                    <div class="bench-mini-val">{dist_diff:+.0f} km</div>
+                    <div class="bench-mini-sub">med {med_dist:.0f} km</div>
+                  </div>
+                  <div class="bench-mini-cell">
+                    <div class="bench-mini-lbl">{lbl_b_dur}</div>
+                    <div class="bench-mini-val">{deliv_diff:+.1f} d</div>
+                    <div class="bench-mini-sub">med {med_deliv:.1f} d</div>
+                  </div>
+                  <div class="bench-mini-cell">
+                    <div class="bench-mini-lbl">{lbl_b_late}</div>
+                    <div class="bench-mini-val">{late_pct_st:.1f}%</div>
+                    <div class="bench-mini-sub">hist. Olist</div>
+                  </div>
+                </div>
+                <div class="honest-note">{tr(lang, "honest_note")}</div>
+                """
+            )
+
+    # Full-width balanced 2-column diagnostics row (fixes narrow-card clipping & vertical imbalance)
+    st.markdown("<div style='height:0.2rem;'></div>", unsafe_allow_html=True)
+    d_left, d_right = st.columns([1.0, 1.08], gap="medium")
+    with d_left:
+        with st.container(border=True):
             comp_rows = []
             for mname, probs in preds.items():
                 sc = float(probs[0])
-                thr = float(thresholds.get(mname, 0.5))
+                thr = primary_thr if mname == primary_model else float(thresholds.get(mname, 0.5))
                 comp_rows.append(
                     {
                         "model": mname,
@@ -1524,18 +2167,18 @@ def render_simulator_tab(
                         "label_text": f"{sc:.3f} · thr {thr:.2f}",
                     }
                 )
-            st.markdown(
-                f'<div style="font-size:0.78rem; font-weight:600; color:{INK}; margin:0.4rem 0 0.1rem 0;">'
-                f'{html.escape(tr(lang, "cmp_title"))}</div>'
-                f'<div style="font-size:0.72rem; color:{INK_SUB}; line-height:1.4; margin-bottom:0.25rem;">'
-                f'{tr(lang, "cmp_desc")}</div>',
-                unsafe_allow_html=True,
+            render_html(
+                f'<div class="sec-head">'
+                f'<div><span class="sec-title">{html.escape(tr(lang, "cmp_title"))}</span></div>'
+                f'</div>'
+                f'<div class="sec-guide">{tr(lang, "cmp_desc")}</div>'
             )
             st.altair_chart(build_model_comparison_chart(pd.DataFrame(comp_rows), lang), width="stretch")
-
             if bundle["ann_status"] == "tensorflow_missing":
                 st.caption(tr(lang, "ann_missing_cap"))
 
+    with d_right:
+        with st.container(border=True):
             lr_pipe = bundle["models"].get("Logistic Regression")
             if lr_pipe is not None:
                 contrib_df, intercept, total_logit = explain_lr_contributions(
@@ -1547,12 +2190,11 @@ def render_simulator_tab(
                     contrib_df["contribution"] >= 0, tr(lang, "drv_up"), tr(lang, "drv_down")
                 )
                 drv_desc_html = tr(lang, "drv_desc", green=GREEN, red=RED)
-                st.markdown(
-                    f'<div style="font-size:0.78rem; font-weight:600; color:{INK}; margin:0.35rem 0 0.1rem 0;">'
-                    f'{html.escape(tr(lang, "drv_title"))}</div>'
-                    f'<div style="font-size:0.72rem; color:{INK_SUB}; line-height:1.4; margin-bottom:0.2rem;">'
-                    f'{drv_desc_html}</div>',
-                    unsafe_allow_html=True,
+                render_html(
+                    f'<div class="sec-head">'
+                    f'<div><span class="sec-title">{html.escape(tr(lang, "drv_title"))}</span></div>'
+                    f'</div>'
+                    f'<div class="sec-guide">{drv_desc_html}</div>'
                 )
                 st.altair_chart(build_drivers_chart(contrib_df, lang), width="stretch")
                 st.caption(
@@ -1564,8 +2206,6 @@ def render_simulator_tab(
                         prob=1.0 / (1.0 + np.exp(-total_logit)),
                     )
                 )
-
-            render_html(f'<div class="honest-note">{tr(lang, "honest_note")}</div>')
 
 
 # ---------------------------------------------------------------------------
@@ -1696,13 +2336,61 @@ def render_batch_tab(bundle: dict[str, Any], ref: dict[str, Any], lang: str) -> 
 
     with st.container(border=True):
         st.caption(tr(lang, "batch_tbl_cap"))
-        only_flagged = st.checkbox(tr(lang, "batch_only_flagged"), value=False)
-        view_df = out_df[out_df["flag_lr_tuned"]] if (only_flagged and "flag_lr_tuned" in out_df.columns) else out_df
+        bf1, bf2, bf3, bf4 = st.columns([1.15, 0.95, 1.9, 1.0], gap="small", vertical_alignment="bottom")
+        with bf1:
+            only_flagged = st.checkbox(tr(lang, "batch_only_flagged"), value=False)
+        state_opts = [tr(lang, "batch_filter_all")] + (
+            sorted(out_df["customer_state"].dropna().unique().tolist()) if "customer_state" in out_df.columns else []
+        )
+        with bf2:
+            st_filter = st.selectbox(tr(lang, "batch_filter_state"), options=state_opts, key="ui_batch_st")
+
+        keep_mask = pd.Series(True, index=out_df.index)
+        if only_flagged and "flag_lr_tuned" in out_df.columns:
+            keep_mask &= out_df["flag_lr_tuned"]
+        if st_filter != tr(lang, "batch_filter_all") and "customer_state" in out_df.columns:
+            keep_mask &= out_df["customer_state"] == st_filter
+
+        view_df = out_df.loc[keep_mask].copy()
         if lr_col in view_df.columns:
             view_df = view_df.sort_values(lr_col, ascending=False)
 
+        insp_labels = [
+            f"{str(r['order_id'])[:10]} · {r.get('customer_state', '')} · LR {r.get(lr_col, 0.0):.3f}"
+            for _, r in view_df.head(100).iterrows()
+        ]
+        with bf3:
+            chosen_insp = st.selectbox(
+                tr(lang, "batch_inspect_lbl"),
+                options=insp_labels if insp_labels else ["—"],
+                key="ui_batch_insp",
+                disabled=not insp_labels,
+            )
+        with bf4:
+            if st.button(
+                tr(lang, "batch_btn_inspect"),
+                type="primary",
+                width="stretch",
+                disabled=not insp_labels,
+                key="btn_open_sim",
+            ):
+                orig_idx = view_df.index[insp_labels.index(chosen_insp)]
+                row_raw = raw_df.loc[orig_idx].to_dict()
+                _apply_order_to_state(row_raw, "dataset", ref["categories"], row_num=int(orig_idx) + 1)
+                st.session_state["nav_view"] = "sim"
+                st.rerun()
+
+        if lr_col in view_df.columns and not view_df.empty:
+            render_html(
+                f'<div style="font-size:0.78rem; font-weight:600; color:{INK}; margin:0.4rem 0 0.08rem 0;">'
+                f'{html.escape(tr(lang, "batch_dist_title"))}</div>'
+                f'<div style="font-size:0.72rem; color:{INK_SUB}; margin-bottom:0.2rem;">'
+                f'{tr(lang, "batch_dist_guide", thr=lr_thr)}</div>'
+            )
+            st.altair_chart(build_batch_dist_chart(view_df[lr_col].values, lr_thr, lang), width="stretch")
+
         display_df = view_df.copy()
-        display_df["order_id"] = display_df["order_id"].astype(str).str.slice(0, 10)
+        display_df["order_id"] = display_df["order_id"].astype(str).str.slice(0, 8)
         if "main_category" in display_df.columns:
             display_df["main_category"] = display_df["main_category"].map(format_category)
         if "payment_type_main" in display_df.columns:
@@ -1916,19 +2604,31 @@ def render_analytics_tab(
         )
         merged_seg = cp.merge(ss[["persona", "action", "goal"]], on="persona", how="left") if ss is not None else cp
         merged_seg = merged_seg.sort_values("value_score", ascending=False).reset_index(drop=True)
+        seg_opts = [tr(lang, "seg_all")] + merged_seg["persona"].astype(str).tolist()
+        seg_sel = st.segmented_control(
+            tr(lang, "seg_filter_lbl"),
+            options=seg_opts,
+            default=tr(lang, "seg_all"),
+            key=f"ui_seg_hl_{lang}",
+        )
         scols = st.columns(len(merged_seg), gap="medium")
         badge_map = {"Champions": "pill-green", "Promising": "pill-blue", "Dormant": "pill-neutral"}
+        persona_icons = {"Champions": "crown", "Promising": "trend", "Dormant": "clock"}
         seg_strat = SEGMENT_STRATEGY_I18N[lang]
         for col_ui, (_, row) in zip(scols, merged_seg.iterrows()):
             persona = str(row["persona"])
             pill_cls = badge_map.get(persona, "pill-neutral")
+            p_icon = svg_icon(persona_icons.get(persona, "users"), 15)
             action_txt = html.escape(seg_strat.get(persona, str(row.get("action", ""))))
+            hl_cls = ""
+            if seg_sel and seg_sel != tr(lang, "seg_all"):
+                hl_cls = " focus" if persona == seg_sel else " dim"
             with col_ui:
                 render_html(
                     f"""
-                    <div class="persona-card">
+                    <div class="persona-card{hl_cls}">
                       <div class="persona-head">
-                        <span class="persona-name">{html.escape(persona)}</span>
+                        <span class="sec-title-wrap"><span class="icon-chip">{p_icon}</span><span class="persona-name">{html.escape(persona)}</span></span>
                         <span class="pill {pill_cls}">{html.escape(tr(lang, 'seg_buyers', pct=row['customer_share_pct']))}</span>
                       </div>
                       <div style="font-size:0.78rem; color:{MUTED};">
@@ -2092,8 +2792,16 @@ def render_analytics_tab(
             f'{html.escape(tr(lang, "rec_guide"))}</div>',
             unsafe_allow_html=True,
         )
+        rec_icons = {
+            "Customer segmentation": "users",
+            "Association rules": "bundle",
+            "Repeat purchase prediction": "target",
+            "Delivery performance": "truck",
+            "Satisfaction": "star",
+        }
         cards = []
-        for _, r in recs.iterrows():
+        rec_rows = list(recs.iterrows())
+        for idx_r, (_, r) in enumerate(rec_rows):
             raw_domain = str(r["domain"])
             if lang == "id" and raw_domain in RECOMMENDATIONS_ID:
                 loc = RECOMMENDATIONS_ID[raw_domain]
@@ -2103,9 +2811,11 @@ def render_analytics_tab(
                 find_txt = str(r["empirical_finding"])
                 act_txt = str(r["recommended_action"])
                 kpi_txt = str(r["primary_kpi"])
+            wide_cls = " wide" if (len(rec_rows) == 5 and idx_r >= 3) else ""
+            r_icon = svg_icon(rec_icons.get(raw_domain, "target"), 16)
             cards.append(
-                f'<div class="rec-card">'
-                f'<div class="rec-domain">{html.escape(dom_txt)}</div>'
+                f'<div class="rec-card{wide_cls}">'
+                f'<div class="rec-head-row"><span class="icon-chip-lg">{r_icon}</span><div class="rec-domain" style="margin-bottom:0;">{html.escape(dom_txt)}</div></div>'
                 f'<div class="rec-finding">{html.escape(find_txt)}</div>'
                 f'<div class="rec-action"><strong>{html.escape(tr(lang, "rec_action_lbl"))}</strong> {html.escape(act_txt)}</div>'
                 f'<div class="rec-kpi"><strong>{html.escape(tr(lang, "rec_kpi_lbl"))}</strong> {html.escape(kpi_txt)}</div>'
@@ -2140,14 +2850,27 @@ def main() -> None:
     lang = render_language_bar()
     render_header(ref["kpis"], tables, lang)
 
-    tab_sim, tab_batch, tab_analytics = st.tabs(
-        [tr(lang, "tab_sim"), tr(lang, "tab_batch"), tr(lang, "tab_analytics")]
-    )
-    with tab_sim:
+    # Unified top navigation strip (enables direct jump from Batch -> Simulator)
+    n1, n2, n3 = st.columns(3, gap="small")
+    for col_nav, view_key, lbl_key in [
+        (n1, "sim", "tab_sim"),
+        (n2, "batch", "tab_batch"),
+        (n3, "analytics", "tab_analytics"),
+    ]:
+        if col_nav.button(
+            tr(lang, lbl_key),
+            key=f"nav_{view_key}",
+            type="primary" if st.session_state["nav_view"] == view_key else "secondary",
+            width="stretch",
+        ):
+            st.session_state["nav_view"] = view_key
+            st.rerun()
+
+    if st.session_state["nav_view"] == "sim":
         render_simulator_tab(bundle, tables, ref, lang)
-    with tab_batch:
+    elif st.session_state["nav_view"] == "batch":
         render_batch_tab(bundle, ref, lang)
-    with tab_analytics:
+    else:
         render_analytics_tab(bundle, tables, ref, lang)
 
 
