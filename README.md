@@ -126,10 +126,16 @@ legacy model files. The three historical screens use the original notebook artif
   frequency, payment value and the share of buyers with multiple delivered orders.
 - **Baskets** ranks category pairs by lift or basket count. Select a bar and flip the
   direction to compare both conditional percentages with the corresponding base rates.
+- **Campaigns** compares a hypothetical contact and voucher policy across 0–100% of
+  the checkout holdout. Edit the assumptions, click a coverage level or choose the
+  largest group whose maximum reserve fits the budget.
+- **Delivery** scores a checkout scenario using the destination, promised lead time,
+  mean seller distance, freight and number of items. Select any risk group or purchase
+  month to compare mean scores with observed late deliveries.
 - **After delivery** retains the retrospective simulator, presets, order sampling,
   Apriori bundles and local logistic regression contributions.
-- **Historical CSV** retains the notebook model comparison and export.
-- **Analytics & Models** contains historical holdout metrics, RFM personas, the Apriori rule
+- **Past orders** retains the notebook model comparison and export.
+- **Analytics** contains historical holdout metrics, RFM personas, the Apriori rule
   explorer, delivery regression and runtime audit.
 
 The optional historical ANN loads when TensorFlow and the Keras artifact are present.
@@ -146,11 +152,12 @@ After regenerating the source table, rerun the training script to refresh the JS
 python -m pip install -r requirements-checkout.txt
 python checkout.py
 python customer_insights.py
+python operations.py
 python -m pytest -q tests/
 streamlit run app.py
 ```
 
-The lightweight environment above is for Checkout, RFM segments and Baskets. For the saved historical
+The lightweight environment above is for Checkout, RFM segments, Baskets, Campaigns and Delivery. For the saved historical
 scikit-learn models, use the full environment in `requirements.txt`.
 
 1. Freeze the cutoff at 2018-01-11 22:58:46, immediately before the original test period.
@@ -282,6 +289,55 @@ history of 93,358 customers. The checkout test uses a different cohort and 180-d
 The grid uses 30, 90 and 180 days and R$ 50, 100 and 200 as display boundaries.
 Changing the selected cell or the measure leaves the fitted clusters fixed. Color
 intensity follows the square root of the cell value relative to the visible maximum.
+
+### Late delivery at checkout
+
+The [delivery experiment](operations.py) predicts a missed **calendar date**.
+The promised dates in the source are stored at midnight. A package arriving that
+afternoon meets the promise. The historical notebook instead compares timestamps,
+so its late flag counts some same-day deliveries differently.
+
+The analysis includes delivered orders with known delivery dates and distance.
+Training uses 65,422 purchases whose promised day had already passed by May 1,
+2018. An order still in transit after its due date is already known to be late.
+Earlier purchases due on or after the cutoff are excluded from training.
+The 25,241 later purchases span May 1 through August 29. The outcome is never
+an input. Logistic regression uses log-transformed order features scaled on
+training data and one-hot destination states. Run `python operations.py` to
+rebuild [the coefficients and grouped results](delivery_model.json).
+
+| Holdout measure | Training-rate baseline | Delivery model |
+|---|---:|---:|
+| ROC-AUC | 0.5000 | 0.7121 |
+| Average precision | 0.0438 | 0.1089 |
+| Brier loss (lower is better) | 0.04310 | 0.04935 |
+
+**The score ranks orders better than the constant baseline, but overestimates
+late deliveries.** Mean score was 11.48% versus 1,105 of 25,241 actually late
+(4.38%). The lowest and highest score quintiles had late rates of 0.91% and
+9.89%. The app shows observed group rates alongside the raw score. Group rates
+describe this historical test set. They cannot establish individual probabilities,
+current carrier performance or the effect of changing a delivery promise.
+
+### Campaign break-even
+
+The simulator uses the [checkout deciles](checkout_model.json). All costs and
+margins are editable hypothetical inputs in BRL. It does not send offers.
+For a selected group of N buyers with H historical repeaters, the scenario assumes
+one voucher per returning buyer and one additional order per extra returning buyer.
+
+- Base cost assuming no change in orders = N × contact cost + H × voucher.
+- Maximum reserve = N × (contact cost + voucher). The budget button uses this
+  conservative cap and selects among whole deciles, including no contact.
+- Extra repeat buyers needed for break-even = base cost divided by margin after
+  the voucher, rounded up. A positive cost with no positive remaining margin,
+  or a requirement above N − H, makes break-even impossible.
+
+At 20% coverage the default assumptions give 2,238 contacts and 109 historical
+repeaters. At R$ 0.50 per contact, a R$ 10 voucher and R$ 40 pre-voucher margin,
+the base cost is R$ 2,209 and the reserve is R$ 23,499. Breaking even requires
+74 additional buyers. Only a controlled experiment could establish whether
+outreach causes any additional purchases.
 
 ### Delivery duration regression
 

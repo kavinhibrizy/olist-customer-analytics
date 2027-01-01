@@ -122,12 +122,8 @@ def chart(report, p, ref, t):
     .co-score{gap:6px;padding:14px}
     .co-score span{font-size:11px;max-width:90px;line-height:1.3;min-height:29px}
     .co-score strong{font-size:25px}
-    .olist-subnote, .olist-meta-strip{display:none!important}
     .st-key-co_form [data-testid="stHorizontalBlock"]{flex-wrap:nowrap!important;gap:9px}
     .st-key-co_form [data-testid="stColumn"]{min-width:0!important;flex:1 1 0%!important}
-    .block-container{padding:1rem!important}
-    .st-key-co_navigation [data-testid="stHorizontalBlock"]{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}
-    .st-key-co_navigation [data-testid="stColumn"]{min-width:0!important;width:100%!important}
     }
     """
     for i, v in enumerate(bins):
