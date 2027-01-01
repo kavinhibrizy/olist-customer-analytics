@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from checkout_ui import render_checkout
 from olist_core import (
     BATCH_TEMPLATE_COLS,
     CURATED_PRESETS,
@@ -166,7 +167,7 @@ def inject_css() -> None:
     render_html(
         f"""
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
 
         html, body, [class*="css"] {{
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -1085,7 +1086,7 @@ def init_state(valid_categories: list[str]) -> None:
     if "lang" not in st.session_state:
         st.session_state["lang"] = "id"
     if "nav_view" not in st.session_state:
-        st.session_state["nav_view"] = "sim"
+        st.session_state["nav_view"] = "checkout"
     if "w_category" not in st.session_state:
         first_name = "SP Perfumery · 5★"
         _apply_order_to_state(CURATED_PRESETS[first_name], "preset", valid_categories, preset_key=first_name)
@@ -2823,6 +2824,8 @@ def render_analytics_tab(
             )
         render_html(f'<div class="rec-grid">{"".join(cards)}</div>')
 
+    if not bundle["models"]:
+        return
     with st.expander(tr(lang, "audit_exp")):
         st.caption(tr(lang, "audit_cap"))
         st.write(
@@ -2842,7 +2845,6 @@ def render_analytics_tab(
 # ---------------------------------------------------------------------------
 def main() -> None:
     inject_css()
-    bundle = get_bundle()
     tables = get_tables()
     ref = get_reference()
 
@@ -2851,8 +2853,10 @@ def main() -> None:
     render_header(ref["kpis"], tables, lang)
 
     # Unified top navigation strip (enables direct jump from Batch -> Simulator)
-    n1, n2, n3 = st.columns(3, gap="small")
+    with st.container(key="co_navigation"):
+        n0, n1, n2, n3 = st.columns(4, gap="small")
     for col_nav, view_key, lbl_key in [
+        (n0, "checkout", "tab_checkout"),
         (n1, "sim", "tab_sim"),
         (n2, "batch", "tab_batch"),
         (n3, "analytics", "tab_analytics"),
@@ -2866,6 +2870,24 @@ def main() -> None:
             st.session_state["nav_view"] = view_key
             st.rerun()
 
+    if st.session_state["nav_view"] == "checkout":
+        render_checkout(lang)
+        return
+
+    st.warning(tr(lang, "archive_note"))
+    try:
+        bundle = get_bundle()
+    except (OSError, ImportError, AttributeError, ValueError, TypeError):
+        if st.session_state["nav_view"] != "analytics":
+            st.info(
+                "Model lama memerlukan outputs/models dan versi scikit-learn dari requirements.txt."
+                if lang == "id" else
+                "Historical models require outputs/models and the scikit-learn version from requirements.txt."
+            )
+            return
+        # The descriptive tables can be explored without the legacy binaries.
+        bundle = {"models": {}, "features": [], "ann_status": "unavailable",
+                  "trained_on": "—", "sklearn_version": "—"}
     if st.session_state["nav_view"] == "sim":
         render_simulator_tab(bundle, tables, ref, lang)
     elif st.session_state["nav_view"] == "batch":
