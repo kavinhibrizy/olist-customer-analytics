@@ -1,5 +1,6 @@
 """Bilingual first-order simulator and held-out reliability explorer."""
 
+import inspect
 import json
 from io import BytesIO
 
@@ -303,5 +304,18 @@ def render_checkout(lang):
                 "Logistic regression with five-fold sigmoid calibration on training data. Lower Brier means less probability error. Weighted scores are uncalibrated.",
             )
         )
-    with st.expander(t("Prediksi checkout dari CSV", "Checkout estimates from CSV")):
-        batch(model, row, t)
+    # Avoid creating temporary download URLs if the user immediately switches views.
+    # Older Streamlit versions only support eagerly rendered expanders.
+    options = (
+        {"on_change": "rerun"}
+        if "on_change" in inspect.signature(st.expander).parameters
+        else {}
+    )
+    panel = st.expander(
+        t("Prediksi checkout dari CSV", "Checkout estimates from CSV"), **options
+    )
+    if not options or panel.open:
+        st.session_state["co_batch_loaded"] = True
+    if st.session_state.get("co_batch_loaded"):
+        with panel:
+            batch(model, row, t)

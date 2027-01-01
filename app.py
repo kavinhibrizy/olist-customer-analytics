@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from checkout_ui import render_checkout
+from customer_ui import render_customers
 from olist_core import (
     BATCH_TEMPLATE_COLS,
     CURATED_PRESETS,
@@ -2853,10 +2854,21 @@ def main() -> None:
     render_header(ref["kpis"], tables, lang)
 
     # Unified top navigation strip (enables direct jump from Batch -> Simulator)
+    st.html("""<style>
+    @media(max-width: 900px){
+      .st-key-co_navigation [data-testid="stHorizontalBlock"]{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}
+      .st-key-co_navigation [data-testid="stColumn"]{min-width:0!important;width:100%!important}
+      .st-key-co_navigation button p{white-space:normal;font-size:12px}
+      .block-container{padding:1rem!important}
+      .olist-subnote,.olist-meta-strip{display:none!important}
+    }
+    </style>""")
     with st.container(key="co_navigation"):
-        n0, n1, n2, n3 = st.columns(4, gap="small")
+        n0, nr, nb, n1, n2, n3 = st.columns(6, gap="small")
     for col_nav, view_key, lbl_key in [
         (n0, "checkout", "tab_checkout"),
+        (nr, "rfm", "tab_rfm"),
+        (nb, "basket", "tab_basket"),
         (n1, "sim", "tab_sim"),
         (n2, "batch", "tab_batch"),
         (n3, "analytics", "tab_analytics"),
@@ -2872,6 +2884,10 @@ def main() -> None:
 
     if st.session_state["nav_view"] == "checkout":
         render_checkout(lang)
+        return
+
+    if st.session_state["nav_view"] in ("rfm", "basket"):
+        render_customers(st.session_state["nav_view"], lang)
         return
 
     st.warning(tr(lang, "archive_note"))

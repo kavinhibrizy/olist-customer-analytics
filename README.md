@@ -121,6 +121,11 @@ legacy model files. The three historical screens use the original notebook artif
   save a reference and compare estimates. Select a paired bar to inspect that decile,
   its observed 95% Wilson interval and cumulative share of repeaters. Use the CSV expander
   to download the current scenario, upload first orders and export row-aligned estimates.
+- **RFM segments** lets you select a K-Means persona, switch between customer counts and
+  total payments, and click a recency × spend cell. The detail view updates buyer share,
+  frequency, payment value and the share of buyers with multiple delivered orders.
+- **Baskets** ranks category pairs by lift or basket count. Select a bar and flip the
+  direction to compare both conditional percentages with the corresponding base rates.
 - **After delivery** retains the retrospective simulator, presets, order sampling,
   Apriori bundles and local logistic regression contributions.
 - **Historical CSV** retains the notebook model comparison and export.
@@ -140,11 +145,12 @@ After regenerating the source table, rerun the training script to refresh the JS
 ```bash
 python -m pip install -r requirements-checkout.txt
 python checkout.py
-python -m pytest -q tests/test_checkout.py
+python customer_insights.py
+python -m pytest -q tests/
 streamlit run app.py
 ```
 
-The lightweight environment above is for checkout only. For the saved historical
+The lightweight environment above is for Checkout, RFM segments and Baskets. For the saved historical
 scikit-learn models, use the full environment in `requirements.txt`.
 
 1. Freeze the cutoff at 2018-01-11 22:58:46, immediately before the original test period.
@@ -265,6 +271,18 @@ most valuable with 3.0% of customers and a mean spend of R$ 309.
 | Promising | 19,250 | 20.62% | 49 | 1.00 | 166.91 | 20.83% |
 | Dormant | 71,307 | 76.38% | 290 | 1.00 | 159.10 | 73.56% |
 
+[Rebuild the RFM view](customer_insights.py) with `python customer_insights.py`. The
+script repeats section 7 on delivered orders, then checks cluster sizes, payment totals,
+mean recency and frequency against the notebook profiles before saving grouped counts
+without buyer IDs to [customer_insights.json](customer_insights.json). The reference
+timestamp is one day after the latest purchase. One order lacks a payment amount and
+contributes only to frequency and recency. The 3.00% repeat share covers the entire
+history of 93,358 customers. The checkout test uses a different cohort and 180-day window.
+
+The grid uses 30, 90 and 180 days and R$ 50, 100 and 200 as display boundaries.
+Changing the selected cell or the measure leaves the fitted clusters fixed. Color
+intensity follows the square root of the cell value relative to the visible maximum.
+
 ### Delivery duration regression
 
 | Model | CV MAE | Holdout MAE | RMSE | R² |
@@ -305,8 +323,19 @@ unavailable when the first order was placed.
 
 ### Association rules
 
-18 rules pass the lift > 1.2 filter. The strongest is **perfumery → health_beauty**
-(support 0.015, confidence 0.440, lift 4.61).
+The 18 published rules describe **nine pairs**. Perfumery and health & beauty appear
+together in 11 of 723 eligible baskets (1.52% support). Of 25 baskets containing
+perfumery, 11 include health & beauty (44.0%). The reverse is 11 of 69 (15.9%).
+Both directions have lift 4.61. A high lift can come from a small sample and does
+not establish the effect of a promotion.
+
+Section 8 excludes unknown categories before retaining baskets with at least two
+distinct categories. The order table has 780 multi-category orders before that
+exclusion. The [rule table](outputs/tables/association_rules.csv) gives proportions.
+The rebuild checks every possible denominator up to 780. Only 723 gives whole
+counts for all antecedent, consequent and joint supports. The script rejects
+ambiguous results and verifies the recovered counts in both directions. The
+basket view covers this fixed sample independently of the RFM selection.
 
 ![Association rules](outputs/figures/association_rules_scatter.png)
 
