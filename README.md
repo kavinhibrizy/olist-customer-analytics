@@ -15,9 +15,12 @@ assessment, exploratory analysis, customer segmentation, market basket discovery
 regression, and repeat-purchase prediction with both classical machine learning and a deep
 multilayer perceptron.
 
-The emphasis is on evidence rather than assertion. Every number quoted in the notebook's
-recommendations and conclusion is computed at run time from the data, and every figure and table
-referenced here is written to `outputs/` by the notebook itself.
+**Can we estimate whether a first-time buyer will order again within 180 days?**
+In the [checkout backtest](#checkout-backtest), 376 of 11,182 later customers returned.
+The model assigns 3.10% on average, compared with 3.36% observed. Its ROC-AUC is
+0.590. This is a weak signal. The original notebook uses delivery and review information
+and remains a retrospective exercise. [Run the simulator](#interactive-streamlit-app)
+to compare scenarios and inspect the gap between predicted and observed rates.
 
 | | |
 |:--|:--|
@@ -108,21 +111,64 @@ jupyter lab 01_olist_integrated_data_mining.ipynb
 Then choose *Run All*. The notebook resolves the data directory, writes everything to `outputs/`,
 and prints a verification checklist at the end.
 
-### Interactive Streamlit app (Order Simulator)
+### Interactive Streamlit app
 
-Once `outputs/models/` and `outputs/tables/` exist, launch the marketplace testing console:
+Run `streamlit run app.py` from the repository root after installing the project dependencies.
+The first screen reads [checkout_model.json](checkout_model.json) and needs no TensorFlow or
+legacy model files. The three historical screens use the original notebook artifacts.
+
+- **Checkout prediction** opens in Indonesian with an English switch. Edit a first order,
+  save a reference and compare estimates. Select a paired bar to inspect that decile,
+  its observed 95% Wilson interval and cumulative share of repeaters. Use the CSV expander
+  to download the current scenario, upload first orders and export row-aligned estimates.
+- **After delivery** retains the retrospective simulator, presets, order sampling,
+  Apriori bundles and local logistic regression contributions.
+- **Historical CSV** retains the notebook model comparison and export.
+- **Analytics & Models** contains historical holdout metrics, RFM personas, the Apriori rule
+  explorer, delivery regression and runtime audit.
+
+The optional historical ANN loads when TensorFlow and the Keras artifact are present.
+The historical screens use outcomes unavailable at checkout. Treat their thresholds and
+promotion rules as examples of the old experiment.
+
+#### Checkout backtest
+
+Reproduce the new experiment in a separate Python 3.12 environment with the committed
+`outputs/tables/orders_aggregated.csv`. The original notebook remains unchanged.
+After regenerating the source table, rerun the training script to refresh the JSON.
 
 ```bash
-# Windows: .venv\Scripts\streamlit run app.py
+python -m pip install -r requirements-checkout.txt
+python checkout.py
+python -m pytest -q tests/test_checkout.py
 streamlit run app.py
 ```
 
-The app provides three views:
-- **Order Simulator** — interactive checkout form (plus real preset/random orders from `orders_aggregated.csv`), live 180-day repeat-purchase propensity across loaded models, Apriori *Frequently Bought Together* bundle suggestions, and exact Logistic Regression local log-odds drivers.
-- **Batch CSV Tester** — upload a CSV or load 25 real Olist orders, score across all models, inspect flagged orders, and export predictions.
-- **Analytics & Models** — holdout model comparison, decile lift chart, RFM personas, Apriori rule explorer, delivery-time regression metrics, and runtime/artifact audit.
+The lightweight environment above is for checkout only. For the saved historical
+scikit-learn models, use the full environment in `requirements.txt`.
 
-> `ANN (MLP)` (`outputs/models/ann_repeat_purchase.keras`) is automatically enabled when `tensorflow` is installed in the same environment; otherwise the app loads the three scikit-learn pipelines cleanly.
+1. Freeze the cutoff at 2018-01-11 22:58:46, immediately before the original test period.
+   Train only on deliveries confirmed by then. Require the entire 180-day window, even
+   for early repeaters. One first order lacks a delivery timestamp and one lacks payment
+   inputs in the original mature cohort. The resulting training set has **15,601 customers
+   and 502 positives**. A repeat placed within the window but delivered after the cutoff
+   cannot count as a confirmed training event. This can undercount late confirmations.
+2. Use only subtotal, freight, item count, installments, destination state, payment type
+   and product category. The app assumes these seven inputs are available at purchase.
+   Each fit learns its own log-transformed feature scaling and categorical vocabulary.
+   Novel categories receive a zero indicator block. No reviews, delivery outcomes or IDs
+   enter the design matrix.
+3. Fit class-balanced logistic regression. Use five stratified folds **inside the mature
+   training snapshot** to produce out-of-fold logits for sigmoid calibration. These folds
+   are for calibration only. Refit the base model on all eligible training customers.
+4. Evaluate once per customer on first purchases from January 11 through March 2, 2018.
+   The outcome is a second order placed within 180 days among orders ultimately delivered.
+   The source excludes failed deliveries and the test period has been inspected before.
+   A new prospective cohort would be needed for independent validation.
+5. Export coefficients, scaling, vocabulary, source checksum, grouped results and metrics.
+   The app scores locally with the same transform. Group rates stay fixed when scenarios
+   change. The Wilson intervals reflect sampling uncertainty in observed rates, excluding
+   model uncertainty. Scenario differences cannot establish campaign impact.
 
 ### Google Colab
 
@@ -195,10 +241,9 @@ assigned by ranking clusters on a composite value score rather than by hard-code
 **Association rules.** Multi-category baskets are one-hot encoded and mined with Apriori;
 rules are filtered to lift > 1.2 so that only genuine affinities survive.
 
-**Classification.** A 180-day repeat-purchase label is built with an explicit censoring rule.
-Three class-weighted classifiers are trained on a temporal split, thresholds are tuned on a
-validation slice to maximise F1, and results are reported with **PR-AUC and decile lift** rather
-than accuracy, because the positive rate is only 3.11%.
+**Classification.** The notebook's temporal benchmark uses post-delivery predictors
+and incomplete outcome windows at the historical split. The separate checkout experiment
+above enforces label maturity and a checkout-only feature list.
 
 **ANN.** A 64-32-16 multilayer perceptron with batch normalisation, dropout, class-weighted
 binary cross-entropy, early stopping and learning-rate reduction, benchmarked against the
@@ -237,17 +282,23 @@ orders take different amounts of time.
 
 ### Repeat purchase classification
 
-| Model | Precision | Recall | F1 | ROC-AUC | PR-AUC |
-|:------|---------:|------:|--:|--------:|-------:|
-| Logistic Regression | 0.054 | 0.231 | 0.087 | 0.570 | 0.046 |
-| Random Forest | 0.048 | 0.250 | 0.080 | 0.559 | 0.044 |
-| Hist Gradient Boosting | 0.042 | 0.367 | 0.076 | 0.553 | 0.043 |
+Results from [the checkout run](checkout_model.json) on the same 11,182 customers.
+Higher ROC-AUC and average precision are better. Lower Brier loss is better.
 
-The best model is **Logistic Regression** (PR-AUC 0.046 against a 3.11% base rate). The
-absolute discrimination is modest — that is a property of the data, not of the tuning — but the
-ranking is usable: customers in the top propensity decile repeat at **1.57×** the base
-rate, and the top 20% of the ranking captures 29% of repeaters (versus 20% under
-random targeting).
+| Estimate | ROC-AUC | Average precision | Brier loss | Mean estimate |
+|:---|---:|---:|---:|---:|
+| Training repeat rate | 0.5000 | 0.03363 | 0.032497 | 3.22% |
+| Weighted logistic score | 0.5899 | 0.04678 | 0.218718 | 44.80% |
+| Sigmoid calibrated | 0.5899 | 0.04678 | 0.032409 | 3.10% |
+
+Calibration preserves ranking and reduces the probability error of the raw weighted score.
+The gain over the training-mean baseline is small. In the top decile, **61 of 1,119**
+customers bought again (5.45% observed versus 6.18% estimated). The first two deciles
+contain 109 of 376 repeaters. These are historical counts, with no measured incentive effect.
+
+**Historical figures from notebook sections 9–10.** The following figures describe the
+[original models](outputs/tables/model_comparison.csv), which used additional information
+unavailable when the first order was placed.
 
 ![Model comparison](outputs/figures/model_comparison.png)
 ![Cumulative gains](outputs/figures/classification_gain_chart.png)
@@ -339,15 +390,13 @@ as the notebook is run in an environment with TensorFlow.
    would understate repeat behaviour to zero.
 2. **Right censoring.** Only customers whose 180-day observation window fits inside the dataset
    are labelled. Without this rule, recent cohorts would be mislabelled as non-repeaters.
-3. **Temporal split.** The holdout set contains the most recent 20% of cohorts, which is how the
-   model would actually be deployed. A random split gives nearly identical scores here, so the
-   honest conclusion is that the signal is weak rather than that the split is unfair.
-4. **Threshold tuning.** With a ~3% positive rate, the default 0.5 threshold is arbitrary.
-   Thresholds are tuned on a temporal validation slice and reported alongside the default.
-5. **Metric choice.** Accuracy is misleading for rare events (predicting "no repeat" scores 97%).
-   PR-AUC and decile lift are the metrics used for model selection.
-6. **No target leakage.** Classification never sees the second order. Regression excludes
-   post-delivery variables so that duration can be predicted at checkout.
+3. **Temporal split.** Checkout uses a frozen test period and a 180-day gap between
+   training and test purchases.
+4. **Thresholds.** The checkout model reports continuous estimates. The original tuned
+   thresholds belong to the historical exercise only.
+5. **Rare outcomes.** The baseline for holdout average precision is the observed 3.36%.
+   The constant probability used for Brier loss comes from training data.
+6. **Feature timing.** Only purchase-time inputs are passed to the checkout model.
 7. **Log transforms before clustering.** RFM variables are heavily right-skewed; `log1p` plus
    standardisation prevents K-Means from being dominated by a handful of extreme spenders.
 8. **Personas from data, not indices.** K-Means cluster IDs are arbitrary, so segment names are
@@ -358,8 +407,7 @@ as the notebook is run in an environment with TensorFlow.
 ## 10. Limitations
 
 - The data ends in October 2018; no post-pandemic behaviour, no PIX, no current logistics.
-- Repeat purchase is genuinely hard to predict from transaction data alone: ROC-AUC is around
-  0.570, so the model should inform targeting priorities, not automate decisions.
+- The checkout model has weak discrimination. Individual targeting has not been validated.
 - No clickstream, session or marketing-exposure data — the strongest known churn predictors are
   unavailable.
 - Orders that never arrived are excluded, because delivery duration and satisfaction are
