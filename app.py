@@ -12,6 +12,8 @@ import streamlit as st
 
 from checkout_ui import render_checkout
 from customer_ui import render_customers
+from dashboard import dashboard
+from operations_ui import render_operations
 from olist_core import (
     BATCH_TEMPLATE_COLS,
     CURATED_PRESETS,
@@ -31,7 +33,6 @@ from olist_core import (
 )
 from olist_i18n import (
     DAY_NAMES_I18N,
-    LANG_OPTIONS,
     MODEL_SHORT_DESC_I18N,
     PAYMENT_LABELS_I18N,
     PRESET_SUBTITLES_I18N,
@@ -223,58 +224,6 @@ def inject_css() -> None:
             align-items: center;
             gap: 0.55rem;
             margin-bottom: 0.42rem;
-        }}
-
-        /* Top storefront bar */
-        .olist-topbar {{
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-            background: {SURFACE};
-            border: 1px solid {BORDER};
-            border-radius: 12px;
-            padding: 0.85rem 1.2rem;
-            margin-bottom: 1.0rem;
-            box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-        }}
-        .olist-brand {{ display: flex; align-items: center; gap: 0.72rem; }}
-        .olist-wordmark {{
-            font-size: 1.45rem;
-            font-weight: 700;
-            letter-spacing: -0.04em;
-            color: {OLIST_BLUE};
-            line-height: 1;
-        }}
-        .olist-divider {{ width: 1px; height: 22px; background: {BORDER}; }}
-        .olist-subtitle {{
-            font-size: 0.92rem;
-            font-weight: 600;
-            color: {INK};
-            letter-spacing: -0.01em;
-        }}
-        .olist-subnote {{ font-size: 0.75rem; color: {MUTED}; margin-top: 1px; }}
-        .olist-meta-strip {{
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1.15rem;
-            align-items: center;
-        }}
-        .olist-meta-item {{ text-align: right; }}
-        .olist-meta-val {{
-            font-size: 0.88rem;
-            font-weight: 600;
-            color: {INK};
-            font-variant-numeric: tabular-nums;
-            line-height: 1.2;
-        }}
-        .olist-meta-lbl {{
-            font-size: 0.67rem;
-            font-weight: 500;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            color: {MUTED};
         }}
 
         /* Tabs & unified top nav bar */
@@ -1360,76 +1309,6 @@ def build_batch_dist_chart(scores: np.ndarray, thr: float, lang: str) -> alt.Cha
 
 # ---------------------------------------------------------------------------
 # Header + compact ID / EN switcher
-# ---------------------------------------------------------------------------
-def render_header(kpis: dict[str, Any], tables: dict[str, pd.DataFrame], lang: str) -> None:
-    orders_txt = f"{kpis['orders']:,}" if kpis else "96,478"
-    cust_txt = f"{kpis['customers']:,}" if kpis else "93,358"
-    gmv_txt = f"R$ {kpis['revenue_brl'] / 1e6:.2f}M" if kpis else "R$ 15.42M"
-    base_rate = "3.36%"
-    if "lift_table" in tables and not tables["lift_table"].empty:
-        lt = tables["lift_table"]
-        base_rate = f"{100.0 * lt['repeaters'].sum() / lt['customers'].sum():.2f}%"
-
-    svg_mark = (
-        f'<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">'
-        f'<rect width="28" height="28" rx="7" fill="{OLIST_BLUE}"/>'
-        f'<circle cx="14" cy="14" r="6" stroke="#FFFFFF" stroke-width="2.6"/>'
-        f'<circle cx="20.6" cy="7.4" r="2" fill="#FFFFFF"/>'
-        f'</svg>'
-    )
-    render_html(
-        f"""
-        <div class="olist-topbar">
-          <div class="olist-brand">
-            {svg_mark}
-            <span class="olist-wordmark">olist</span>
-            <span class="olist-divider"></span>
-            <div>
-              <div class="olist-subtitle">{html.escape(tr(lang, 'topbar_subtitle'))}</div>
-              <div class="olist-subnote">{html.escape(tr(lang, 'topbar_subnote'))}</div>
-            </div>
-          </div>
-          <div class="olist-meta-strip">
-            <div class="olist-meta-item">
-              <div class="olist-meta-val">{orders_txt}</div>
-              <div class="olist-meta-lbl">{html.escape(tr(lang, 'meta_orders'))}</div>
-            </div>
-            <div class="olist-meta-item">
-              <div class="olist-meta-val">{cust_txt}</div>
-              <div class="olist-meta-lbl">{html.escape(tr(lang, 'meta_buyers'))}</div>
-            </div>
-            <div class="olist-meta-item">
-              <div class="olist-meta-val">{gmv_txt}</div>
-              <div class="olist-meta-lbl">{html.escape(tr(lang, 'meta_gmv'))}</div>
-            </div>
-            <div class="olist-meta-item">
-              <div class="olist-meta-val">{base_rate}</div>
-              <div class="olist-meta-lbl">{html.escape(tr(lang, 'meta_base_rate'))}</div>
-            </div>
-          </div>
-        </div>
-        """
-    )
-
-
-def render_language_bar() -> str:
-    spacer, lang_col = st.columns([6.15, 0.85], gap="small", vertical_alignment="center")
-    with spacer:
-        st.empty()
-    with lang_col:
-        chosen = st.segmented_control(
-            "Language",
-            options=["id", "en"],
-            format_func=lambda code: LANG_OPTIONS[code],
-            default=st.session_state.get("lang", "id"),
-            label_visibility="collapsed",
-            key="lang_ctrl",
-        )
-    lang = chosen if chosen in ("id", "en") else st.session_state.get("lang", "id")
-    st.session_state["lang"] = lang
-    return lang
-
-
 # ---------------------------------------------------------------------------
 # Tab 1: Order Simulator
 # ---------------------------------------------------------------------------
@@ -2850,37 +2729,11 @@ def main() -> None:
     ref = get_reference()
 
     init_state(ref["categories"])
-    lang = render_language_bar()
-    render_header(ref["kpis"], tables, lang)
+    lang = dashboard(ref["kpis"], tables)
 
-    # Unified top navigation strip (enables direct jump from Batch -> Simulator)
-    st.html("""<style>
-    @media(max-width: 900px){
-      .st-key-co_navigation [data-testid="stHorizontalBlock"]{display:grid!important;grid-template-columns:1fr 1fr;gap:6px}
-      .st-key-co_navigation [data-testid="stColumn"]{min-width:0!important;width:100%!important}
-      .st-key-co_navigation button p{white-space:normal;font-size:12px}
-      .block-container{padding:1rem!important}
-      .olist-subnote,.olist-meta-strip{display:none!important}
-    }
-    </style>""")
-    with st.container(key="co_navigation"):
-        n0, nr, nb, n1, n2, n3 = st.columns(6, gap="small")
-    for col_nav, view_key, lbl_key in [
-        (n0, "checkout", "tab_checkout"),
-        (nr, "rfm", "tab_rfm"),
-        (nb, "basket", "tab_basket"),
-        (n1, "sim", "tab_sim"),
-        (n2, "batch", "tab_batch"),
-        (n3, "analytics", "tab_analytics"),
-    ]:
-        if col_nav.button(
-            tr(lang, lbl_key),
-            key=f"nav_{view_key}",
-            type="primary" if st.session_state["nav_view"] == view_key else "secondary",
-            width="stretch",
-        ):
-            st.session_state["nav_view"] = view_key
-            st.rerun()
+    if st.session_state["nav_view"] in ("campaign", "delivery"):
+        render_operations(st.session_state["nav_view"], lang)
+        return
 
     if st.session_state["nav_view"] == "checkout":
         render_checkout(lang)
