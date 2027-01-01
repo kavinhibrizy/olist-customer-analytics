@@ -1,7 +1,8 @@
 # Olist Seller Analytics
 
 [![Tests and cloud smoke test](https://github.com/kavinhibrizy/olist-customer-analytics/actions/workflows/checkout.yml/badge.svg?branch=main)](https://github.com/kavinhibrizy/olist-customer-analytics/actions/workflows/checkout.yml)
-[Run the app](#run-the-app) · [Analysis and methods](ANALYSIS.md) · [Notebook](01_olist_integrated_data_mining.ipynb) · [Data source](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+
+[**Open the live dashboard**](https://kavin-olist-analytics.streamlit.app/) · [Run locally](#run-the-app) · [Analysis and methods](ANALYSIS.md) · [Notebook](01_olist_integrated_data_mining.ipynb) · [Data source](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 
 **Which orders are likely to arrive late, and what would a retention offer need to achieve to pay for itself?** This bilingual Streamlit app explores both questions using 96,478 delivered orders from 93,358 Olist customers in Brazil, spanning 2016–2018.
 
