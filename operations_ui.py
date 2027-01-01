@@ -245,6 +245,71 @@ def campaign_view(t):
         )
 
 
+def calibration_view(data, t):
+    result = data["calibration"]
+    measures = result["methods"]
+    methods = ["constant", "raw", "sigmoid", "binned"]
+    names = t(
+        ["Acuan", "Mentah", "Sigmoid", "5 grup"],
+        ["Baseline", "Raw", "Sigmoid", "5 bins"],
+    )
+    idx = st.session_state.op_group
+    if idx is None or idx >= len(methods):
+        idx = 3
+    actual = result["late"] / result["n"]
+    st.caption(
+        t(
+            f"Agustus 2018 · {result['late']:,} dari {result['n']:,} pesanan terlambat. Perbandingan ini tidak mengubah skor rute.",
+            f"August 2018 · {result['late']:,} of {result['n']:,} orders were late. This comparison leaves the route score unchanged.",
+        )
+    )
+    legend(
+        t("Rata-rata estimasi", "Mean estimate"), t("Terlambat aktual", "Observed late")
+    )
+    plot(
+        [
+            (
+                name,
+                measures[key]["mean"],
+                actual,
+                f"{measures[key]['mean']:.2%} / {actual:.2%}",
+            )
+            for name, key in zip(names, methods, strict=True)
+        ],
+        idx,
+        select_group,
+        t,
+    )
+    metric = measures[methods[idx]]
+    gap = metric["mean"] - actual
+    st.markdown(
+        t(
+            f"**{names[idx]}** · Estimasi {metric['mean']:.2%}, aktual {actual:.2%}. Selisih **{gap * 100:+.2f} poin persentase**.",
+            f"**{names[idx]}** · Estimated {metric['mean']:.2%}, observed {actual:.2%}. Gap **{gap * 100:+.2f} percentage points**.",
+        )
+    )
+    stats(
+        [
+            ("Brier ↓", f"{metric['brier']:.5f}"),
+            ("ROC-AUC ↑", f"{metric['auc']:.3f}"),
+            ("Avg precision ↑", f"{metric['ap']:.3f}"),
+        ]
+    )
+    delta = metric["brier"] - measures["constant"]["brier"]
+    st.caption(
+        t(
+            f"Selisih Brier dari acuan {delta:+.5f}. Lebih rendah berarti galat probabilitas lebih kecil. Lima grup menyamakan skor di dalam grup sehingga detail peringkat berkurang.",
+            f"Brier difference from baseline {delta:+.5f}. Lower is better. Five bins assign equal scores within each group, reducing ranking detail.",
+        )
+    )
+    st.caption(
+        t(
+            f"Kalibrasi pada {result['fit_n']:,} pesanan Mei–Juni yang jatuh tempo sebelum Agustus. Juli menjadi jeda pengamatan. Hasil satu bulan ini bersifat eksploratif.",
+            f"Calibration uses {result['fit_n']:,} May–June orders due before August. July allows follow-up. This one-month comparison is exploratory.",
+        )
+    )
+
+
 def delivery_view(t):
     data = json.loads(REPORT.read_text(encoding="utf-8"))
     model = data["model"]
@@ -336,57 +401,65 @@ def delivery_view(t):
         )
         mode = st.radio(
             t("Bandingkan", "Compare"),
-            ["bands", "months"],
+            ["bands", "months", "calibration"],
             format_func=lambda v: (
                 t("Kelompok risiko", "Risk groups")
                 if v == "bands"
                 else t("Bulan pembelian", "Purchase month")
+                if v == "months"
+                else t("Kalibrasi", "Calibration")
             ),
             horizontal=True,
             key="op_mode",
             on_change=select_group,
         )
-        groups = data[mode]
-        idx = st.session_state.op_group
-        if idx is None:
-            idx = rank if mode == "bands" else len(groups) - 1
-        names = (
-            [f"Q{i + 1}" for i in range(len(groups))]
-            if mode == "bands"
-            else [g["month"][5:] + "/" + g["month"][2:4] for g in groups]
-        )
-        legend(
-            t("Rata-rata skor", "Mean score"), t("Terlambat aktual", "Observed late")
-        )
-        plot(
-            [
-                (
-                    names[i],
-                    g["prediction"],
-                    g["late"] / g["n"],
-                    f"{g['prediction']:.2%} / {g['late'] / g['n']:.2%}",
+        if mode == "calibration":
+            calibration_view(data, t)
+        else:
+            groups = data[mode]
+            idx = st.session_state.op_group
+            if idx is None:
+                idx = rank if mode == "bands" else len(groups) - 1
+            names = (
+                [f"Q{i + 1}" for i in range(len(groups))]
+                if mode == "bands"
+                else [g["month"][5:] + "/" + g["month"][2:4] for g in groups]
+            )
+            legend(
+                t("Rata-rata skor", "Mean score"),
+                t("Terlambat aktual", "Observed late"),
+            )
+            plot(
+                [
+                    (
+                        names[i],
+                        g["prediction"],
+                        g["late"] / g["n"],
+                        f"{g['prediction']:.2%} / {g['late'] / g['n']:.2%}",
+                    )
+                    for i, g in enumerate(groups)
+                ],
+                idx,
+                select_group,
+                t,
+            )
+            g = groups[idx]
+            label = names[idx] if mode == "bands" else g["month"]
+            st.markdown(
+                t(
+                    f"**{label}** · {g['late']:,} dari {g['n']:,} pesanan terlambat (**{g['late'] / g['n']:.2%}**). Rata-rata skor **{g['prediction']:.2%}**.",
+                    f"**{label}** · {g['late']:,} of {g['n']:,} orders were late (**{g['late'] / g['n']:.2%}**). Mean score **{g['prediction']:.2%}**.",
                 )
-                for i, g in enumerate(groups)
-            ],
-            idx,
-            select_group,
-            t,
-        )
-        g = groups[idx]
-        label = names[idx] if mode == "bands" else g["month"]
-        st.markdown(
-            t(
-                f"**{label}** · {g['late']:,} dari {g['n']:,} pesanan terlambat (**{g['late'] / g['n']:.2%}**). Rata-rata skor **{g['prediction']:.2%}**.",
-                f"**{label}** · {g['late']:,} of {g['n']:,} orders were late (**{g['late'] / g['n']:.2%}**). Mean score **{g['prediction']:.2%}**.",
             )
-        )
-        if mode == "bands" and idx != rank:
-            st.button(
-                t("Kembali ke pesanan", "Back to order") + f" · Q{rank + 1}",
-                key="dl_back",
-                on_click=select_group,
-            )
-    with st.expander(t("Evaluasi pengiriman", "Delivery evaluation")):
+            if mode == "bands" and idx != rank:
+                st.button(
+                    t("Kembali ke pesanan", "Back to order") + f" · Q{rank + 1}",
+                    key="dl_back",
+                    on_click=select_group,
+                )
+    with st.expander(
+        t("Evaluasi pengiriman · Mei–Agustus", "Delivery evaluation · May–August")
+    ):
         st.write(
             t(
                 f"Regresi logistik · {data['train_n']:,} pesanan latih dengan tanggal janji sebelum Mei 2018. Uji pada {data['n']:,} pesanan dari {data['start']} hingga {data['end']}.",

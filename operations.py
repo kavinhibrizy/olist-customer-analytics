@@ -67,6 +67,58 @@ def predict_delivery(frame, model):
     return expit(design(frame, model) @ model["weights"] + model["bias"])
 
 
+def calibration_windows(test):
+    """May–June purchases, a July follow-up buffer, then an August evaluation."""
+    freeze = pd.Timestamp("2018-08-01")
+    early = test.loc[
+        test[BUY].between(CUTOFF, pd.Timestamp("2018-07-01"), inclusive="left")
+    ]
+    calibration = early.loc[early[DUE] < freeze]
+    august = test.loc[test[BUY] >= freeze]
+    return calibration, august, len(early) - len(calibration)
+
+
+def calibration_report(test, model):
+    """Fit both maps without any August labels. Compare on the same later orders."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
+
+    cal, august, excluded = calibration_windows(test)
+
+    def logits(x):
+        return design(x, model) @ model["weights"] + model["bias"]
+
+    x = logits(cal)
+    z = logits(august)
+    sigmoid = LogisticRegression(C=1e4, tol=1e-8).fit(x[:, None], cal.late)
+    cuts = np.quantile(x, [0.2, 0.4, 0.6, 0.8])
+    membership = np.searchsorted(cuts, x)
+    rates = np.array([cal.late.to_numpy()[membership == i].mean() for i in range(5)])
+    y = august.late.to_numpy()
+    scores = {
+        "constant": np.full(len(z), cal.late.mean()),
+        "raw": expit(z),
+        "sigmoid": sigmoid.predict_proba(z[:, None])[:, 1],
+        "binned": rates[np.searchsorted(cuts, z)],
+    }
+    return {
+        "fit_n": len(cal),
+        "fit_late": int(cal.late.sum()),
+        "excluded": excluded,
+        "n": len(y),
+        "late": int(y.sum()),
+        "methods": {
+            key: {
+                "mean": float(v.mean()),
+                "brier": float(brier_score_loss(y, v)),
+                "auc": float(roc_auc_score(y, v)),
+                "ap": float(average_precision_score(y, v)),
+            }
+            for key, v in scores.items()
+        },
+    }
+
+
 def build():
     from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 
@@ -108,6 +160,7 @@ def build():
     return {
         "model": model,
         "train_n": len(train),
+        "calibration": calibration_report(test, model),
         "start": str(test[BUY].min().date()),
         "end": str(test[BUY].max().date()),
         "train_rate": float(train.late.mean()),

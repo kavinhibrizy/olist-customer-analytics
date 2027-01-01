@@ -44,6 +44,10 @@ def test_reproduce_delivery():
     assert (fresh["train_n"], fresh["n"], fresh["late"]) == (65422, 25241, 1105)
     for key in ["metrics", "baseline"]:
         assert fresh[key] == pytest.approx(DELIVERY[key], abs=1e-6)
+    for name, method in fresh["calibration"]["methods"].items():
+        assert method == pytest.approx(
+            DELIVERY["calibration"]["methods"][name], abs=1e-6
+        )
     for key in ["months", "bands"]:
         groups = fresh[key]
         assert sum(row["n"] for row in groups) == fresh["n"]
@@ -132,4 +136,38 @@ def test_interactive_scenarios():
     assert app.session_state["op_group"] is None
     click("dl_reset")
     assert app.session_state["dl_customer_state"] == "SP"
+    assert app.radio(key="op_mode").value == "bands"
+
+
+def test_calibration_freeze():
+    dates = [op.BUY, op.DUE, op.ARRIVE]
+    source = pd.read_csv(op.SOURCE, parse_dates=dates, usecols=dates + op.FIELDS[1:])
+    _, test = op.delivery_split(source)
+    early, august, excluded = op.calibration_windows(test)
+    assert (len(early), len(august), excluded) == (12526, 6323, 258)
+    assert early[op.BUY].max() < pd.Timestamp("2018-07-01")
+    assert early[op.DUE].max() < pd.Timestamp("2018-08-01") <= august[op.BUY].min()
+    assert early.index.intersection(august.index).empty
+    changed = test.copy()
+    changed.loc[august.index, "late"] = 1 - changed.loc[august.index, "late"]
+    replay = op.calibration_report(changed, DELIVERY["model"])
+    assert replay["late"] != DELIVERY["calibration"]["late"]
+    for key, v in replay["methods"].items():
+        assert v["mean"] == pytest.approx(
+            DELIVERY["calibration"]["methods"][key]["mean"]
+        )
+
+
+def test_calibration_controls():
+    app = AppTest.from_file(
+        str(op.ROOT / "deploy/streamlit_app.py"), default_timeout=40
+    ).run()
+    app.button(key="nav_delivery").click().run()
+    app.radio(key="op_mode").set_value("calibration").run()
+    for index, key in enumerate(["constant", "raw", "sigmoid", "binned"]):
+        app.button(key=f"op_bar{index}").click().run()
+        assert not app.exception
+        expected = DELIVERY["calibration"]["methods"][key]["mean"]
+        assert any(f"{expected:.2%}" in x.value for x in app.markdown)
+    app.button(key="dl_reset").click().run()
     assert app.radio(key="op_mode").value == "bands"
