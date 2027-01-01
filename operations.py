@@ -56,9 +56,9 @@ def fit_delivery(train):
         "scale": x.std(ddof=0).replace(0, 1).tolist(),
         "states": sorted(train[STATE].unique().tolist()),
     }
-    clf = LogisticRegression(C=0.5, max_iter=1000, tol=1e-8).fit(
-        design(train, model), train.late
-    )
+    clf = LogisticRegression(
+        C=0.5, solver="newton-cholesky", max_iter=100, tol=1e-10
+    ).fit(design(train, model), train.late)
     model.update(weights=clf.coef_[0].tolist(), bias=float(clf.intercept_[0]))
     return model
 
@@ -90,7 +90,9 @@ def calibration_report(test, model):
 
     x = logits(cal)
     z = logits(august)
-    sigmoid = LogisticRegression(C=1e4, tol=1e-8).fit(x[:, None], cal.late)
+    sigmoid = LogisticRegression(C=1e4, solver="newton-cholesky", tol=1e-10).fit(
+        x[:, None], cal.late
+    )
     cuts = np.quantile(x, [0.2, 0.4, 0.6, 0.8])
     membership = np.searchsorted(cuts, x)
     rates = np.array([cal.late.to_numpy()[membership == i].mean() for i in range(5)])
